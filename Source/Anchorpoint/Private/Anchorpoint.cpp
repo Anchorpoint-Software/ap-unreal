@@ -69,6 +69,12 @@ void FAnchorpointModule::StartupModule()
 	AnchorpointSourceControlProvider.RegisterWorker<FAnchorpointDownloadFileWorker>("DownloadFile");
 	AnchorpointSourceControlProvider.RegisterWorker<FAnchorpointResolveWorker>("Resolve");
 
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 9)
+AnchorpointSourceControlProvider.RegisterWorker<FAnchorpointGetChangedFilesWorker>("GetChangedFiles");
+AnchorpointSourceControlProvider.RegisterWorker<FAnchorpointCompareRevisionsWorker>("CompareRevisions");
+AnchorpointSourceControlProvider.RegisterWorker<FAnchorpointGetWorkspaceRevisionWorker>("GetWorkspaceRevision");
+#endif
+
 	IModularFeatures::Get().RegisterModularFeature("SourceControl", &AnchorpointSourceControlProvider);
 
 	FToolMenuOwnerScoped OwnerScoped(this);
