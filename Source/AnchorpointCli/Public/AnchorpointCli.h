@@ -14,7 +14,9 @@ public:
 
 	FString GetInstallFolder() const;
 	FString GetCliPath() const;
+	FString GetCliV2Path() const;
 	FString GetApplicationPath() const;
 
 	bool IsCurrentProvider() const;
+	bool IsCliV2() const;
 };
