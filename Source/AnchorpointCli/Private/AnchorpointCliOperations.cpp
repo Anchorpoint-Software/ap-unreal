@@ -728,10 +728,10 @@ TValueOrError<FString, FString> AnchorpointCliOperations::GetCurrentCommitId()
 TValueOrError<int32, FString> AnchorpointCliOperations::CompareCommits(const FString& InCommitId, const FString& InOtherCommitId)
 {
 	TArray<FString> CompareParameters;
-	CompareParameters.Add(TEXT("merge-base"));
-	CompareParameters.Add(TEXT("--independent"));
-	CompareParameters.Add(InCommitId);
-	CompareParameters.Add(InOtherCommitId);
+	CompareParameters.Add(TEXT("rev-list"));
+	CompareParameters.Add(TEXT("--left-right"));
+	CompareParameters.Add(TEXT("--count"));
+	CompareParameters.Add(FString::Printf(TEXT("%s...%s"), *InCommitId, *InOtherCommitId));
 
 	const FString CompareCommand = FString::Join(CompareParameters, TEXT(" "));
 
@@ -742,23 +742,30 @@ TValueOrError<int32, FString> AnchorpointCliOperations::CompareCommits(const FSt
 		return MakeError(ProcessOutput.GetBestError());
 	}
 
-	TArray<FString> OutputLines;
-	ProcessOutput.StdOutOutput.ParseIntoArrayLines(OutputLines);
+	// Example output: "0\t3" (commits only in the first history and commits only in the other one)
+	const FString CommitCounts = ProcessOutput.StdOutOutput.TrimStartAndEnd();
 
-	if (OutputLines.Num() != 1)
+	FString OnlyInCommit;
+	FString OnlyInOtherCommit;
+	if (!CommitCounts.Split(TEXT("\t"), &OnlyInCommit, &OnlyInOtherCommit))
+	{
+		return MakeError(TEXT("Invalid commit counts received"));
+	}
+
+	const int32 OnlyInCommitCount = FCString::Atoi(*OnlyInCommit);
+	const int32 OnlyInOtherCommitCount = FCString::Atoi(*OnlyInOtherCommit);
+
+	if (OnlyInCommitCount > 0 && OnlyInOtherCommitCount > 0)
 	{
 		return MakeError(FString::Printf(TEXT("Commits '%s' and '%s' are on diverging histories and cannot be ordered"), *InCommitId, *InOtherCommitId));
 	}
 
-	// The latest commit is printed with its full id, while the input ids might be abbreviated
-	const FString& LatestCommitId = OutputLines[0];
-
-	if (!LatestCommitId.StartsWith(InCommitId))
+	if (OnlyInOtherCommitCount > 0)
 	{
 		return MakeValue(-1);
 	}
 
-	if (!LatestCommitId.StartsWith(InOtherCommitId))
+	if (OnlyInCommitCount > 0)
 	{
 		return MakeValue(1);
 	}
