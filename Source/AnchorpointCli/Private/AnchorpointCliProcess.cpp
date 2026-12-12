@@ -5,6 +5,7 @@
 #include "AnchorpointCli.h"
 #include "AnchorpointCliCommands.h"
 #include "AnchorpointCliLog.h"
+#include "AnchorpointCliOperations.h"
 
 #if PLATFORM_WINDOWS
 #include "Windows/WindowsHWrapper.h"
@@ -119,6 +120,41 @@ bool FAnchorpointCliProcess::Launch(const FCliParameters& InParameters)
 
 	// NOTE: The CLI prints JSON results to stderr, while the raw output (e.g. git commands) goes to stdout
 	bUseStdErrOutput = InParameters.bRequestJsonOutput;
+
+	return Launch(CommandLineExecutable, CommandLineArgs);
+}
+
+bool FAnchorpointCliProcess::Launch(const FCliParametersV2& InParameters)
+{
+	const FAnchorpointCliModule* Module = FAnchorpointCliModule::GetPtr();
+	if (!Module)
+	{
+		UE_LOG(LogAnchorpointCli, Error, TEXT("AnchorpointCli module is unavailable. Cannot launch CLI process."));
+		return false;
+	}
+
+	const FString CommandLineExecutable = Module->GetCliV2Path();
+
+	TArray<FString> Args;
+	Args.Add(FString::Printf(TEXT("--path=\"%s\""), *AnchorpointCliOperations::GetRepositoryRootPath()));
+	Args.Add(TEXT("--json"));
+	Args.Add(InParameters.Command);
+
+	if (!InParameters.Paths.IsEmpty())
+	{
+		FString PathsConfigFile = FString::Printf(TEXT("ap-paths-%d.txt"), ProcessIndex);
+		FString PathsConfigPath = FPaths::EngineIntermediateDir() / TEXT("Anchorpoint") / PathsConfigFile;
+		FString PathsConfigContent = FString::Join(InParameters.Paths, TEXT("\n"));
+		FFileHelper::SaveStringToFile(PathsConfigContent, *PathsConfigPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+
+		Args.Add(FString::Printf(TEXT("--paths-from=\"%s\""), *PathsConfigPath));
+		UE_LOG(LogAnchorpointCli, Verbose, TEXT("Paths content: %s"), *PathsConfigContent);
+	}
+
+	const FString CommandLineArgs = FString::Join(Args, TEXT(" "));
+
+	// NOTE: The CLI V2 prints its JSON result to stdout
+	bUseStdErrOutput = false;
 
 	return Launch(CommandLineExecutable, CommandLineArgs);
 }

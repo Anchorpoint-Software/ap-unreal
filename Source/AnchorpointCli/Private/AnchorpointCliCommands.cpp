@@ -6,6 +6,7 @@
 #include <Async/Async.h>
 #include <ProfilingDebugging/ScopedTimers.h>
 
+#include "AnchorpointCli.h"
 #include "AnchorpointCliLog.h"
 #include "AnchorpointCliProcess.h"
 
@@ -67,6 +68,12 @@ FString FCliResult::GetBestError() const
 
 		if (bHasErrorField)
 		{
+			FString Hint;
+			if (JsonOutput->TryGetStringField(TEXT("hint"), Hint))
+			{
+				return FString::Printf(TEXT("%s (%s)"), *LastError, *Hint);
+			}
+
 			return LastError;
 		}
 	}
@@ -80,6 +87,11 @@ FString FCliResult::GetBestError() const
 }
 
 FCliParameters::FCliParameters(const FString& InCommand)
+	: Command(InCommand)
+{
+}
+
+FCliParametersV2::FCliParametersV2(const FString& InCommand)
 	: Command(InCommand)
 {
 }
@@ -200,8 +212,45 @@ FCliResult AnchorpointCliCommands::RunApCommand(const FCliParameters& InParamete
 	return Result;
 }
 
+FCliResult AnchorpointCliCommands::RunApCommandV2(const FCliParametersV2& InParameters)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(RunApCliV2);
+
+	UE_SCOPED_TIMER(TEXT("AnchorpointCliCommands::RunApCommandV2"), LogAnchorpointCli, Verbose);
+
+	TSharedRef<FAnchorpointCliProcess> Process = MakeShared<FAnchorpointCliProcess>();
+
+	if (!Process->Launch(InParameters))
+	{
+		FCliResult Result;
+		Result.ReturnCode = -1;
+		return Result;
+	}
+
+	while (Process->IsRunning())
+	{
+		continue;
+	}
+
+	FCliResult Result = Process->GetResult();
+
+	UE_LOG(LogAnchorpointCli, Verbose, TEXT("CLI output: %s"), *Result.OutputString);
+
+	return Result;
+}
+
 FCliResult AnchorpointCliCommands::RunGitCommand(const FString& InCommand, bool bUseBinaryData /* = false */)
 {
+	if (FAnchorpointCliModule::Get().IsCliV2())
+	{
+		// Note: The CLI V2 has no git passthrough, every operation should use a dedicated CLI V2 command instead
+		checkNoEntry();
+
+		FCliResult Result;
+		Result.ReturnCode = -1;
+		return Result;
+	}
+
 	FCliParameters Parameters = {FString::Printf(TEXT("git --command \"%s\""), *InCommand)};
 	Parameters.bRequestJsonOutput = false;
 	Parameters.bUseBinaryOutput = bUseBinaryData;
