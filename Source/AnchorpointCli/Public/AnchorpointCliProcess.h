@@ -10,21 +10,13 @@ class FAnchorpointCliProcess;
 struct FCliResult
 {
 	/**
-	 * String data from the stdout pipe
+	 * String data from the output pipe (stderr for JSON results, stdout otherwise)
 	 */
-	FString StdOutOutput;
+	FString OutputString;
 	/**
-	 * String data from the stderr pipe
+	 * Binary data from the output pipe (stderr for JSON results, stdout otherwise)
 	 */
-	FString StdErrOutput;
-	/**
-	 * Binary data from the stdout pipe
-	 */
-	TArray<uint8> StdOutBinary;
-	/**
-	 * Binary data from the stderr pipe
-	 */
-	TArray<uint8> StdErrBinary;
+	TArray<uint8> OutputBinary;
 	/**
 	 * Exit code of the process. If unset, the process was still running when the result was retrieved
 	 */
@@ -166,6 +158,10 @@ private:
 	bool bIsRunFinished = false;
 	bool bIsCanceling = false;
 
+	/**
+	 * If true, the result output is read from stderr instead of stdout
+	 */
+	bool bUseStdErrOutput = false;
 	/**
 	 * If unset, the process might still be running
 	 */

@@ -615,7 +615,7 @@ TValueOrError<FAnchorpointConflictStatus, FString> AnchorpointCliOperations::Get
 	}
 
 	TArray<FString> OutputLines;
-	ProcessOutput.StdOutOutput.ParseIntoArrayLines(OutputLines);
+	ProcessOutput.OutputString.ParseIntoArrayLines(OutputLines);
 
 	if (OutputLines.Num() != 3)
 	{
@@ -647,7 +647,7 @@ TValueOrError<FString, FString> AnchorpointCliOperations::DownloadFileViaCommitI
 		return MakeError(ProcessOutput.GetBestError());
 	}
 
-	const FString OID = ProcessOutput.StdOutOutput;
+	const FString OID = ProcessOutput.OutputString;
 	if (OID.IsEmpty())
 	{
 		return MakeError(TEXT("No OID received"));
@@ -672,7 +672,7 @@ TValueOrError<FString, FString> AnchorpointCliOperations::DownloadFileViaOID(con
 		return MakeError(ProcessOutput.GetBestError());
 	}
 
-	TArray<uint8> BinaryResult = ProcessOutput.StdOutBinary;
+	TArray<uint8> BinaryResult = ProcessOutput.OutputBinary;
 	if (BinaryResult.IsEmpty())
 	{
 		return MakeError(TEXT("No data received"));
@@ -716,7 +716,7 @@ TValueOrError<FString, FString> AnchorpointCliOperations::GetCurrentCommitId()
 		return MakeError(ProcessOutput.GetBestError());
 	}
 
-	const FString CommitId = ProcessOutput.StdOutOutput.TrimStartAndEnd();
+	const FString CommitId = ProcessOutput.OutputString.TrimStartAndEnd();
 	if (CommitId.IsEmpty())
 	{
 		return MakeError(TEXT("No commit id received"));
@@ -743,7 +743,7 @@ TValueOrError<int32, FString> AnchorpointCliOperations::CompareCommits(const FSt
 	}
 
 	// Example output: "0\t3" (commits only in the first history and commits only in the other one)
-	const FString CommitCounts = ProcessOutput.StdOutOutput.TrimStartAndEnd();
+	const FString CommitCounts = ProcessOutput.OutputString.TrimStartAndEnd();
 
 	FString OnlyInCommit;
 	FString OnlyInOtherCommit;
@@ -799,7 +799,7 @@ TValueOrError<FAnchorpointFileStates, FString> AnchorpointCliOperations::GetChan
 	}
 
 	TArray<FString> OutputLines;
-	ProcessOutput.StdOutOutput.ParseIntoArrayLines(OutputLines);
+	ProcessOutput.OutputString.ParseIntoArrayLines(OutputLines);
 
 	// Example output: "M\tGame/Content/Maps/Main.umap"
 	FAnchorpointFileStates Result;

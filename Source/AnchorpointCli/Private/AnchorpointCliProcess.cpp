@@ -117,6 +117,9 @@ bool FAnchorpointCliProcess::Launch(const FCliParameters& InParameters)
 	StdOutData.bUseBinaryData = InParameters.bUseBinaryOutput;
 	StdErrData.bUseBinaryData = InParameters.bUseBinaryOutput;
 
+	// NOTE: The CLI prints JSON results to stderr, while the raw output (e.g. git commands) goes to stdout
+	bUseStdErrOutput = InParameters.bRequestJsonOutput;
+
 	return Launch(CommandLineExecutable, CommandLineArgs);
 }
 
@@ -153,8 +156,14 @@ FCliResult FAnchorpointCliProcess::GetResult()
 	FCliResult Result;
 	Result.ReturnCode = ReturnCode;
 
-	GetStdOutData(Result.StdOutOutput, Result.StdOutBinary);
-	GetStdErrData(Result.StdErrOutput, Result.StdErrBinary);
+	if (bUseStdErrOutput)
+	{
+		GetStdErrData(Result.OutputString, Result.OutputBinary);
+	}
+	else
+	{
+		GetStdOutData(Result.OutputString, Result.OutputBinary);
+	}
 
 	return Result;
 }

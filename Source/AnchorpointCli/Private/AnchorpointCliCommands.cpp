@@ -41,7 +41,7 @@ bool FCliResult::DidSucceed() const
 TSharedPtr<FJsonObject> FCliResult::OutputAsJsonObject() const
 {
 	TSharedPtr<FJsonObject> JsonObject = nullptr;
-	TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(StdErrOutput);
+	TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(OutputString);
 	FJsonSerializer::Deserialize(Reader, JsonObject);
 
 	return JsonObject;
@@ -50,7 +50,7 @@ TSharedPtr<FJsonObject> FCliResult::OutputAsJsonObject() const
 TArray<TSharedPtr<FJsonValue>> FCliResult::OutputAsJsonArray() const
 {
 	TArray<TSharedPtr<FJsonValue>> JsonArray;
-	TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(StdErrOutput);
+	TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(OutputString);
 	FJsonSerializer::Deserialize(Reader, JsonArray);
 
 	return JsonArray;
@@ -192,11 +192,10 @@ FCliResult AnchorpointCliCommands::RunApCommand(const FCliParameters& InParamete
 
 	if (InParameters.bRequestJsonOutput)
 	{
-		ClampToJsonObject(Result.StdErrOutput);
+		ClampToJsonObject(Result.OutputString);
 	}
 
-	UE_LOG(LogAnchorpointCli, Verbose, TEXT("CLI stdout output: %s"), *Result.StdOutOutput);
-	UE_LOG(LogAnchorpointCli, Verbose, TEXT("CLI stderr output: %s"), *Result.StdErrOutput);
+	UE_LOG(LogAnchorpointCli, Verbose, TEXT("CLI output: %s"), *Result.OutputString);
 
 	return Result;
 }
