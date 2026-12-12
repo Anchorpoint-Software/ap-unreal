@@ -605,7 +605,7 @@ TValueOrError<FAnchorpointConflictStatus, FString> AnchorpointCliOperations::Get
 	//Note: This will run as a git command so we need project relative paths 
 	ConflictParams.Add(ConvertFullPathToProjectRelative(InFile));
 
-	FString ConflictCommand = FString::Join(ConflictParams, TEXT(" "));
+	const FString ConflictCommand = FString::Join(ConflictParams, TEXT(" "));
 
 	FCliResult ProcessOutput = AnchorpointCliCommands::RunGitCommand(ConflictCommand);
 
@@ -615,7 +615,7 @@ TValueOrError<FAnchorpointConflictStatus, FString> AnchorpointCliOperations::Get
 	}
 
 	TArray<FString> OutputLines;
-	ProcessOutput.StdOutOutput.ParseIntoArray(OutputLines, TEXT("\n"), true);
+	ProcessOutput.StdOutOutput.ParseIntoArrayLines(OutputLines);
 
 	if (OutputLines.Num() != 3)
 	{
@@ -639,6 +639,7 @@ TValueOrError<FString, FString> AnchorpointCliOperations::DownloadFileViaCommitI
 	RevisionParserParameters.Add(FString::Printf(TEXT("%s:%s"), *InCommitId, *ConvertFullPathToApInternal(InFile)));
 
 	const FString RevisionParserCommand = FString::Join(RevisionParserParameters, TEXT(" "));
+
 	FCliResult ProcessOutput = AnchorpointCliCommands::RunGitCommand(RevisionParserCommand);
 
 	if (!ProcessOutput.DidSucceed())
@@ -662,7 +663,7 @@ TValueOrError<FString, FString> AnchorpointCliOperations::DownloadFileViaOID(con
 	DownloadParameters.Add(FString::Printf(TEXT("--filters %s"), *InOID));
 	DownloadParameters.Add(FString::Printf(TEXT("--path %s"), *ConvertFullPathToApInternal(InFile)));
 
-	FString DownloadCommand = FString::Join(DownloadParameters, TEXT(" "));
+	const FString DownloadCommand = FString::Join(DownloadParameters, TEXT(" "));
 
 	FCliResult ProcessOutput = AnchorpointCliCommands::RunGitCommand(DownloadCommand, true);
 
@@ -704,6 +705,115 @@ TValueOrError<FString, FString> AnchorpointCliOperations::MarkConflictSolved(con
 	}
 
 	return MakeValue(TEXT("Success"));
+}
+
+TValueOrError<FString, FString> AnchorpointCliOperations::GetCurrentCommitId()
+{
+	FCliResult ProcessOutput = AnchorpointCliCommands::RunGitCommand(TEXT("rev-parse HEAD"));
+
+	if (!ProcessOutput.DidSucceed())
+	{
+		return MakeError(ProcessOutput.GetBestError());
+	}
+
+	const FString CommitId = ProcessOutput.StdOutOutput.TrimStartAndEnd();
+	if (CommitId.IsEmpty())
+	{
+		return MakeError(TEXT("No commit id received"));
+	}
+
+	return MakeValue(CommitId);
+}
+
+TValueOrError<int32, FString> AnchorpointCliOperations::CompareCommits(const FString& InCommitId, const FString& InOtherCommitId)
+{
+	TArray<FString> CompareParameters;
+	CompareParameters.Add(TEXT("rev-list"));
+	CompareParameters.Add(TEXT("--left-right"));
+	CompareParameters.Add(TEXT("--count"));
+	CompareParameters.Add(FString::Printf(TEXT("%s...%s"), *InCommitId, *InOtherCommitId));
+
+	const FString CompareCommand = FString::Join(CompareParameters, TEXT(" "));
+
+	FCliResult ProcessOutput = AnchorpointCliCommands::RunGitCommand(CompareCommand);
+
+	if (!ProcessOutput.DidSucceed())
+	{
+		return MakeError(ProcessOutput.GetBestError());
+	}
+
+	// Example output: "0\t3" (commits only in the first history and commits only in the other one)
+	const FString CommitCounts = ProcessOutput.StdOutOutput.TrimStartAndEnd();
+
+	FString OnlyInCommit;
+	FString OnlyInOtherCommit;
+	if (!CommitCounts.Split(TEXT("\t"), &OnlyInCommit, &OnlyInOtherCommit))
+	{
+		return MakeError(TEXT("Invalid commit counts received"));
+	}
+
+	const int32 OnlyInCommitCount = FCString::Atoi(*OnlyInCommit);
+	const int32 OnlyInOtherCommitCount = FCString::Atoi(*OnlyInOtherCommit);
+
+	if (OnlyInCommitCount > 0 && OnlyInOtherCommitCount > 0)
+	{
+		return MakeError(FString::Printf(TEXT("Commits '%s' and '%s' are on diverging histories and cannot be ordered"), *InCommitId, *InOtherCommitId));
+	}
+
+	if (OnlyInOtherCommitCount > 0)
+	{
+		return MakeValue(-1);
+	}
+
+	if (OnlyInCommitCount > 0)
+	{
+		return MakeValue(1);
+	}
+
+	return MakeValue(0);
+}
+
+TValueOrError<FAnchorpointFileStates, FString> AnchorpointCliOperations::GetChangedFiles(const FString& InBaseCommitId, const FString& InTargetCommitId, const TArray<FString>& InFiles)
+{
+	TArray<FString> DiffParameters;
+	DiffParameters.Add(TEXT("diff"));
+	DiffParameters.Add(TEXT("--name-status"));
+	DiffParameters.Add(TEXT("--no-renames"));
+	DiffParameters.Add(InBaseCommitId);
+	DiffParameters.Add(InTargetCommitId);
+	DiffParameters.Add(TEXT("--"));
+
+	for (const FString& File : InFiles)
+	{
+		//Note: This will run as a git command so we need project relative paths
+		DiffParameters.Add(FString::Printf(TEXT("'%s'"), *ConvertFullPathToProjectRelative(File)));
+	}
+
+	const FString DiffCommand = FString::Join(DiffParameters, TEXT(" "));
+
+	FCliResult ProcessOutput = AnchorpointCliCommands::RunGitCommand(DiffCommand);
+
+	if (!ProcessOutput.DidSucceed())
+	{
+		return MakeError(ProcessOutput.GetBestError());
+	}
+
+	TArray<FString> OutputLines;
+	ProcessOutput.StdOutOutput.ParseIntoArrayLines(OutputLines);
+
+	// Example output: "M\tGame/Content/Maps/Main.umap"
+	FAnchorpointFileStates Result;
+	for (const FString& Line : OutputLines)
+	{
+		FString Action;
+		FString File;
+		if (Line.Split(TEXT("\t"), &Action, &File))
+		{
+			Result.Add(ConvertApInternalToFull(File), LexFromString(Action));
+		}
+	}
+
+	return MakeValue(Result);
 }
 
 void AnchorpointCliOperations::MonitorProcessWithNotification(const TSharedRef<FAnchorpointCliProcess>& Process, const FText& ProgressText, const FText& FinishText)

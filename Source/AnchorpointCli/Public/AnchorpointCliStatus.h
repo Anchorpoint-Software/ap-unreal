@@ -19,6 +19,7 @@ EAnchorpointFileOperation LexFromString(const FString& InString);
 
 using FAnchorpointOutdated = TArray<FString>;
 using FAnchorpointLocks = TMap<FString, FString>;
+using FAnchorpointFileStates = TMap<FString, EAnchorpointFileOperation>;
 
 /**
  * Wrapper struct for all the data returned by the Anchorpoint status command
@@ -37,11 +38,11 @@ struct ANCHORPOINTCLI_API FAnchorpointStatus
 	/**
 	 * Map of all files that are staged for commit and their status
 	 */
-	TMap<FString, EAnchorpointFileOperation> Staged;
+	FAnchorpointFileStates Staged;
 	/**
 	 * Map of all files that are not staged for commit and their status
 	 */
-	TMap<FString, EAnchorpointFileOperation> NotStaged;
+	FAnchorpointFileStates NotStaged;
 	/**
 	 * Map of all files that are locked and the user that locked them
 	 */

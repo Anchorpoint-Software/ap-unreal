@@ -1,4 +1,12 @@
 
+# 0.69
+
+- Add support for Unreal Engine 5.9
+- Add the revision operations introduced in 5.9: GetWorkspaceRevision, CompareRevisions and GetChangedFiles
+- Add support for collection objects
+- Create unique command configs for each command
+- Prevent locking files outside the repository
+
 # 0.68
 
 - Ship prebuilt zips for Unreal Engine 5.8
