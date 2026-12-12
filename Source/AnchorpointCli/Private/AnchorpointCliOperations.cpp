@@ -16,12 +16,14 @@
 #include "AnchorpointCliLog.h"
 #include "AnchorpointCliCommands.h"
 #include "AnchorpointCliProcess.h"
+#include "AnchorpointCliOperationsV2.h"
 
 bool AnchorpointCliOperations::IsInstalled()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AnchorpointCliOperations::IsInstalled);
 
-	const FString CliPath = FAnchorpointCliModule::Get().GetCliPath();
+	const FAnchorpointCliModule& CliModule = FAnchorpointCliModule::Get();
+	const FString CliPath = CliModule.IsCliV2() ? CliModule.GetCliV2Path() : CliModule.GetCliPath();
 	return !CliPath.IsEmpty() && FPaths::FileExists(CliPath);
 }
 
@@ -34,8 +36,8 @@ void AnchorpointCliOperations::ShowInAnchorpoint(FString InPath)
 	}
 
 	const FString ApplicationPath = FAnchorpointCliModule::Get().GetApplicationPath();
-	const FString QuotedPath = FString::Printf(TEXT("\"%s\""), *InPath);
-	FPlatformProcess::CreateProc(*ApplicationPath, *QuotedPath, true, true, false, nullptr, 0, nullptr, nullptr);
+	const FString ApplicationArgs = FAnchorpointCliModule::Get().IsCliV2() ? FString::Printf(TEXT("--open \"%s\""), *InPath) : FString::Printf(TEXT("\"%s\""), *InPath);
+	FPlatformProcess::CreateProc(*ApplicationPath, *ApplicationArgs, true, true, false, nullptr, 0, nullptr, nullptr);
 }
 
 FString AnchorpointCliOperations::GetRepositoryRootPath()
@@ -117,7 +119,18 @@ TValueOrError<FAnchorpointVersion, FString> AnchorpointCliOperations::GetCliVers
 	}
 
 	FString InfoCommand = TEXT("info");
-	FCliResult ProcessOutput = AnchorpointCliCommands::RunApCommand(InfoCommand);
+
+	FCliResult ProcessOutput;
+	if (FAnchorpointCliModule::Get().IsCliV2())
+	{
+		FString VersionCommand = TEXT("--version");
+		ProcessOutput = AnchorpointCliCommands::RunApCommandV2(VersionCommand);
+	}
+	else
+	{
+		ProcessOutput = AnchorpointCliCommands::RunApCommand(InfoCommand);
+	}
+
 	if (!ProcessOutput.DidSucceed())
 	{
 		return MakeError(ProcessOutput.GetBestError());
@@ -162,23 +175,39 @@ TValueOrError<bool, FString> AnchorpointCliOperations::IsLoggedIn(bool bSkipCach
 		return MakeValue(*bCachedValue);
 	}
 
-	FString InfoCommand = TEXT("info");
-	FCliResult ProcessOutput = AnchorpointCliCommands::RunApCommand(InfoCommand);
-	if (!ProcessOutput.DidSucceed())
+	bool bIsLoggedIn = false;
+	if (FAnchorpointCliModule::Get().IsCliV2())
 	{
-		return MakeError(ProcessOutput.GetBestError());
-	}
+		TValueOrError<bool, FString> LoggedInResult = AnchorpointCliOperationsV2::IsLoggedIn();
+		if (LoggedInResult.HasError())
+		{
+			return MakeError(LoggedInResult.StealError());
+		}
 
-	TSharedPtr<FJsonObject> Info = ProcessOutput.OutputAsJsonObject();
-	if (!Info || !Info->HasField(TEXT("authenticated")))
+		bIsLoggedIn = LoggedInResult.GetValue();
+	}
+	else
 	{
-		return MakeError(TEXT("Info command output is missing authenticated field"));
+		FString InfoCommand = TEXT("info");
+		FCliResult ProcessOutput = AnchorpointCliCommands::RunApCommand(InfoCommand);
+		if (!ProcessOutput.DidSucceed())
+		{
+			return MakeError(ProcessOutput.GetBestError());
+		}
+
+		TSharedPtr<FJsonObject> Info = ProcessOutput.OutputAsJsonObject();
+		if (!Info || !Info->HasField(TEXT("authenticated")))
+		{
+			return MakeError(TEXT("Info command output is missing authenticated field"));
+		}
+
+		bIsLoggedIn = Info->GetBoolField(TEXT("authenticated"));
 	}
 
 	static FCriticalSection LoggedInMutex;
 	FScopeLock LoggedInUpdateLock(&LoggedInMutex);
 
-	bCachedValue = Info->GetBoolField(TEXT("authenticated"));
+	bCachedValue = bIsLoggedIn;
 	return MakeValue(*bCachedValue);
 }
 
@@ -395,6 +424,12 @@ TValueOrError<FString, FString> AnchorpointCliOperations::DisableAutoLock()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AnchorpointCliOperations::DisableAutoLock);
 
+	if (FAnchorpointCliModule::Get().IsCliV2())
+	{
+		// Note: The CLI V2 has no auto-lock setting to disable
+		return MakeValue(TEXT("Success"));
+	}
+
 	// Note: Running `config set --key key --value value` is not directly supported, but this is the format the unreal the ini parser expects
 	// Alternatively, (1) we could run the command directly skipping the ini file or (2) implement key-value pairs in the parser
 	FString AutoLockSetCommand = FString::Printf(TEXT("config set --key git-auto-lock --value false"));
@@ -598,6 +633,11 @@ TValueOrError<FAnchorpointHistory, FString> AnchorpointCliOperations::GetHistory
 
 TValueOrError<FAnchorpointConflictStatus, FString> AnchorpointCliOperations::GetConflictStatus(const FString& InFile)
 {
+	if (FAnchorpointCliModule::Get().IsCliV2())
+	{
+		return AnchorpointCliOperationsV2::GetConflictStatus(InFile);
+	}
+
 	TArray<FString> ConflictParams;
 	ConflictParams.Add(TEXT("ls-files"));
 	ConflictParams.Add(TEXT("--unmerged"));
@@ -634,6 +674,11 @@ TValueOrError<FAnchorpointConflictStatus, FString> AnchorpointCliOperations::Get
 
 TValueOrError<FString, FString> AnchorpointCliOperations::DownloadFileViaCommitId(const FString& InCommitId, const FString& InFile, const FString& Destination)
 {
+	if (FAnchorpointCliModule::Get().IsCliV2())
+	{
+		return AnchorpointCliOperationsV2::DownloadFileViaCommitId(InCommitId, InFile, Destination);
+	}
+
 	TArray<FString> RevisionParserParameters;
 	RevisionParserParameters.Add(TEXT("rev-parse"));
 	RevisionParserParameters.Add(FString::Printf(TEXT("%s:%s"), *InCommitId, *ConvertFullPathToApInternal(InFile)));
@@ -658,6 +703,11 @@ TValueOrError<FString, FString> AnchorpointCliOperations::DownloadFileViaCommitI
 
 TValueOrError<FString, FString> AnchorpointCliOperations::DownloadFileViaOID(const FString& InOID, const FString& InFile, const FString& Destination)
 {
+	if (FAnchorpointCliModule::Get().IsCliV2())
+	{
+		return AnchorpointCliOperationsV2::DownloadFileViaOID(InOID, InFile, Destination);
+	}
+
 	TArray<FString> DownloadParameters;
 	DownloadParameters.Add(TEXT("cat-file"));
 	DownloadParameters.Add(FString::Printf(TEXT("--filters %s"), *InOID));
@@ -689,6 +739,11 @@ TValueOrError<FString, FString> AnchorpointCliOperations::DownloadFileViaOID(con
 
 TValueOrError<FString, FString> AnchorpointCliOperations::MarkConflictSolved(const TArray<FString>& InFiles)
 {
+	if (FAnchorpointCliModule::Get().IsCliV2())
+	{
+		return AnchorpointCliOperationsV2::MarkConflictSolved(InFiles);
+	}
+
 	FString ResolveCommand = TEXT("add");
 
 	for (const FString& File : InFiles)
@@ -709,6 +764,11 @@ TValueOrError<FString, FString> AnchorpointCliOperations::MarkConflictSolved(con
 
 TValueOrError<FString, FString> AnchorpointCliOperations::GetCurrentCommitId()
 {
+	if (FAnchorpointCliModule::Get().IsCliV2())
+	{
+		return AnchorpointCliOperationsV2::GetCurrentCommitId();
+	}
+
 	FCliResult ProcessOutput = AnchorpointCliCommands::RunGitCommand(TEXT("rev-parse HEAD"));
 
 	if (!ProcessOutput.DidSucceed())
@@ -727,6 +787,11 @@ TValueOrError<FString, FString> AnchorpointCliOperations::GetCurrentCommitId()
 
 TValueOrError<int32, FString> AnchorpointCliOperations::CompareCommits(const FString& InCommitId, const FString& InOtherCommitId)
 {
+	if (FAnchorpointCliModule::Get().IsCliV2())
+	{
+		return AnchorpointCliOperationsV2::CompareCommits(InCommitId, InOtherCommitId);
+	}
+
 	TArray<FString> CompareParameters;
 	CompareParameters.Add(TEXT("rev-list"));
 	CompareParameters.Add(TEXT("--left-right"));
@@ -775,6 +840,11 @@ TValueOrError<int32, FString> AnchorpointCliOperations::CompareCommits(const FSt
 
 TValueOrError<FAnchorpointFileStates, FString> AnchorpointCliOperations::GetChangedFiles(const FString& InBaseCommitId, const FString& InTargetCommitId, const TArray<FString>& InFiles)
 {
+	if (FAnchorpointCliModule::Get().IsCliV2())
+	{
+		return AnchorpointCliOperationsV2::GetChangedFiles(InBaseCommitId, InTargetCommitId, InFiles);
+	}
+
 	TArray<FString> DiffParameters;
 	DiffParameters.Add(TEXT("diff"));
 	DiffParameters.Add(TEXT("--name-status"));
