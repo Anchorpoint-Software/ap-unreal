@@ -721,3 +721,183 @@ bool FAnchorpointResolveWorker::UpdateStates() const
 
 	return UpdatedFiles.Num() > 0;
 }
+
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 9)
+FName FAnchorpointGetWorkspaceRevisionWorker::GetName() const
+{
+	return "GetWorkspaceRevision";
+}
+#endif
+
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 9)
+bool FAnchorpointGetWorkspaceRevisionWorker::Execute(FAnchorpointSourceControlCommand& InCommand)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(FAnchorpointGetWorkspaceRevisionWorker::Execute);
+
+	TSharedRef<FGetWorkspaceRevision> Operation = StaticCastSharedRef<FGetWorkspaceRevision>(InCommand.Operation);
+
+	TValueOrError<FString, FString> CommitIdResult = AnchorpointCliOperations::GetCurrentCommitId();
+
+	if (CommitIdResult.HasError())
+	{
+		InCommand.ErrorMessages.Add(CommitIdResult.GetError());
+	}
+	else
+	{
+		Operation->InternalSetRevision(CommitIdResult.GetValue());
+	}
+
+	InCommand.bCommandSuccessful = CommitIdResult.HasValue();
+	return InCommand.bCommandSuccessful;
+}
+#endif
+
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 9)
+bool FAnchorpointGetWorkspaceRevisionWorker::UpdateStates() const
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(FAnchorpointGetWorkspaceRevisionWorker::UpdateStates);
+
+	// Getting the workspace revision will never affect the cached file states.
+	return false;
+}
+#endif
+
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 9)
+FName FAnchorpointGetChangedFilesWorker::GetName() const
+{
+	return "GetChangedFiles";
+}
+#endif
+
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 9)
+bool FAnchorpointGetChangedFilesWorker::Execute(FAnchorpointSourceControlCommand& InCommand)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(FAnchorpointGetChangedFilesWorker::Execute);
+
+	TSharedRef<FGetChangedFiles> Operation = StaticCastSharedRef<FGetChangedFiles>(InCommand.Operation);
+	const FString& BaseRevision = Operation->GetBaseRevision();
+	const FString& TargetRevision = Operation->GetTargetRevision();
+
+	// Note: This also validates the revisions before they are used in the git command
+	TValueOrError<int32, FString> OrderResult = AnchorpointCliOperations::CompareCommits(BaseRevision, TargetRevision);
+	if (OrderResult.HasError())
+	{
+		InCommand.ErrorMessages.Add(OrderResult.GetError());
+		InCommand.bCommandSuccessful = false;
+		return false;
+	}
+
+	if (OrderResult.GetValue() > 0)
+	{
+		InCommand.ErrorMessages.Add(FString::Printf(TEXT("Base revision '%s' is not older than target revision '%s'"), *BaseRevision, *TargetRevision));
+		InCommand.bCommandSuccessful = false;
+		return false;
+	}
+
+	if (OrderResult.GetValue() == 0)
+	{
+		// Nothing can have changed
+		Operation->InternalSetChangedFiles({});
+		InCommand.bCommandSuccessful = true;
+		return true;
+	}
+
+	TValueOrError<FAnchorpointFileStates, FString> ChangedFilesResult = AnchorpointCliOperations::GetChangedFiles(BaseRevision, TargetRevision, InCommand.Files);
+	if (ChangedFilesResult.HasError())
+	{
+		InCommand.ErrorMessages.Add(ChangedFilesResult.GetError());
+		InCommand.bCommandSuccessful = false;
+		return false;
+	}
+
+	TArray<FGetChangedFiles::FChangedFile> ChangedFiles;
+	for (const TPair<FString, EAnchorpointFileOperation>& ChangedFileEntry : ChangedFilesResult.GetValue())
+	{
+		FGetChangedFiles::FChangedFile& ChangedFile = ChangedFiles.AddDefaulted_GetRef();
+		ChangedFile.Filename = ChangedFileEntry.Key;
+
+		switch (ChangedFileEntry.Value)
+		{
+		case EAnchorpointFileOperation::Added:
+			ChangedFile.Action = FGetChangedFiles::EAction::Added;
+			break;
+		case EAnchorpointFileOperation::Modified:
+			ChangedFile.Action = FGetChangedFiles::EAction::Modified;
+			break;
+		case EAnchorpointFileOperation::Deleted:
+			ChangedFile.Action = FGetChangedFiles::EAction::Deleted;
+			break;
+		default:
+			ensureMsgf(false, TEXT("Unexpected file operation %d for %s"), static_cast<int32>(ChangedFileEntry.Value), *ChangedFileEntry.Key);
+			break;
+		}
+	}
+
+	Operation->InternalSetChangedFiles(MoveTemp(ChangedFiles));
+
+	InCommand.bCommandSuccessful = true;
+	return InCommand.bCommandSuccessful;
+}
+#endif
+
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 9)
+bool FAnchorpointGetChangedFilesWorker::UpdateStates() const
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(FAnchorpointGetChangedFilesWorker::UpdateStates);
+
+	// Listing the files changed between two revisions will never affect the cached file states.
+	return false;
+}
+#endif
+
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 9)
+FName FAnchorpointCompareRevisionsWorker::GetName() const
+{
+	return "CompareRevisions";
+}
+#endif
+
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 9)
+bool FAnchorpointCompareRevisionsWorker::Execute(FAnchorpointSourceControlCommand& InCommand)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(FAnchorpointCompareRevisionsWorker::Execute);
+
+	TSharedRef<FCompareRevisions> Operation = StaticCastSharedRef<FCompareRevisions>(InCommand.Operation);
+
+	TValueOrError<int32, FString> OrderResult = AnchorpointCliOperations::CompareCommits(Operation->GetRevision(), Operation->GetOtherRevision());
+
+	if (OrderResult.HasError())
+	{
+		InCommand.ErrorMessages.Add(OrderResult.GetError());
+	}
+	else
+	{
+		const int32 Order = OrderResult.GetValue();
+		if (Order < 0)
+		{
+			Operation->InternalSetOrder(FCompareRevisions::EOrder::Older);
+		}
+		else if (Order > 0)
+		{
+			Operation->InternalSetOrder(FCompareRevisions::EOrder::Newer);
+		}
+		else
+		{
+			Operation->InternalSetOrder(FCompareRevisions::EOrder::Same);
+		}
+	}
+
+	InCommand.bCommandSuccessful = OrderResult.HasValue();
+	return InCommand.bCommandSuccessful;
+}
+#endif
+
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 9)
+bool FAnchorpointCompareRevisionsWorker::UpdateStates() const
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(FAnchorpointCompareRevisionsWorker::UpdateStates);
+
+	// Comparing two revisions will never affect the cached file states.
+	return false;
+}
+#endif

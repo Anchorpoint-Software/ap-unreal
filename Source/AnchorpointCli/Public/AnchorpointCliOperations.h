@@ -57,5 +57,9 @@ namespace AnchorpointCliOperations
 	ANCHORPOINTCLI_API TValueOrError<FString, FString> DownloadFileViaOID(const FString& InOID, const FString& InFile, const FString& Destination);
 	ANCHORPOINTCLI_API TValueOrError<FString, FString> MarkConflictSolved(const TArray<FString>& InFiles);
 
+	ANCHORPOINTCLI_API TValueOrError<FString, FString> GetCurrentCommitId();
+	ANCHORPOINTCLI_API TValueOrError<int32, FString> CompareCommits(const FString& InCommitId, const FString& InOtherCommitId);
+	ANCHORPOINTCLI_API TValueOrError<FAnchorpointFileStates, FString> GetChangedFiles(const FString& InBaseCommitId, const FString& InTargetCommitId, const TArray<FString>& InFiles);
+
 	ANCHORPOINTCLI_API void MonitorProcessWithNotification(const TSharedRef<FAnchorpointCliProcess>& InProcess, const FText& ProgressText, const FText& FinishText);
 }
