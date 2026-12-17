@@ -269,11 +269,18 @@ bool FAnchorpointCheckOutWorker::Execute(FAnchorpointSourceControlCommand& InCom
 	TRACE_CPUPROFILER_EVENT_SCOPE(FAnchorpointCheckOutWorker::Execute);
 
 	UAnchorpointCliConnectSubsystem* ConnectSubsystem = GEditor->GetEditorSubsystem<UAnchorpointCliConnectSubsystem>();
-	const FDelegateHandle PreMessageHandle = ConnectSubsystem->OnPreMessageHandled.AddRaw(this, &FAnchorpointCheckOutWorker::OnCliConnectMessage);
+	FDelegateHandle PreMessageHandle;
+	if (ConnectSubsystem)
+	{
+		PreMessageHandle = ConnectSubsystem->OnPreMessageHandled.AddRaw(this, &FAnchorpointCheckOutWorker::OnCliConnectMessage);
+	}
 
 	TValueOrError<FString, FString> LockResult = AnchorpointCliOperations::LockFiles(InCommand.Files);
 
-	ConnectSubsystem->OnPreMessageHandled.Remove(PreMessageHandle);
+	if (ConnectSubsystem)
+	{
+		ConnectSubsystem->OnPreMessageHandled.Remove(PreMessageHandle);
+	}
 
 	if (LockResult.HasError())
 	{

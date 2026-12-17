@@ -134,6 +134,11 @@ void UAnchorpointCliConnectSubsystem::RefreshConnection()
 	TickConnection();
 }
 
+bool UAnchorpointCliConnectSubsystem::ShouldCreateSubsystem(UObject* Outer) const
+{
+	return !FAnchorpointCliModule::Get().IsCliV2();
+}
+
 void UAnchorpointCliConnectSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
