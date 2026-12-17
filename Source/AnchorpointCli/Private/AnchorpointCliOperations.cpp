@@ -51,13 +51,14 @@ FString AnchorpointCliOperations::GetRepositoryRootPath()
 	static FCriticalSection RepositoryRootMutex;
 	FScopeLock RepositoryRootUpdateLock(&RepositoryRootMutex);
 
-	// Searching for the .approject file in the project directory and all its parent directories
+	// Searching for the .approject file (or the .git folder for the CLI V2) in the project directory and all its parent directories
 	FString SearchPath = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir());
+	const FString RootPattern = FAnchorpointCliModule::Get().IsCliV2() ? TEXT(".git") : TEXT("*.approj");
 
 	while (!SearchPath.IsEmpty())
 	{
 		TArray<FString> AnchorpointProjectFile;
-		IFileManager::Get().FindFiles(AnchorpointProjectFile, *(SearchPath / TEXT("*.approj")), true, false);
+		IFileManager::Get().FindFiles(AnchorpointProjectFile, *(SearchPath / RootPattern), true, true);
 
 		if (!AnchorpointProjectFile.IsEmpty())
 		{
@@ -231,26 +232,44 @@ TValueOrError<FString, FString> AnchorpointCliOperations::GetCurrentUser()
 		return MakeValue(CurrentUser);
 	}
 
-	FString UserCommand = TEXT("user list");
-	FCliResult ProcessOutput = AnchorpointCliCommands::RunApCommand(UserCommand);
-	if (!ProcessOutput.DidSucceed())
+	if (FAnchorpointCliModule::Get().IsCliV2())
 	{
-		return MakeError(ProcessOutput.GetBestError());
-	}
-
-	TArray<TSharedPtr<FJsonValue>> Users = ProcessOutput.OutputAsJsonArray();
-	for (const TSharedPtr<FJsonValue>& User : Users)
-	{
-		TSharedPtr<FJsonObject> UserObject = User->AsObject();
-		if (UserObject->HasField(TEXT("current")) && UserObject->GetBoolField(TEXT("current")))
+		TValueOrError<FString, FString> CurrentUserResult = AnchorpointCliOperationsV2::GetCurrentUser();
+		if (CurrentUserResult.HasError())
 		{
-			CurrentUser = UserObject->GetStringField(TEXT("email"));
-			UE_LOG(LogAnchorpointCli, Log, TEXT("Current user found: %s"), *CurrentUser);
-			return MakeValue(CurrentUser);
+			return MakeError(CurrentUserResult.StealError());
+		}
+
+		CurrentUser = CurrentUserResult.GetValue();
+	}
+	else
+	{
+		FString UserCommand = TEXT("user list");
+		FCliResult ProcessOutput = AnchorpointCliCommands::RunApCommand(UserCommand);
+		if (!ProcessOutput.DidSucceed())
+		{
+			return MakeError(ProcessOutput.GetBestError());
+		}
+
+		TArray<TSharedPtr<FJsonValue>> Users = ProcessOutput.OutputAsJsonArray();
+		for (const TSharedPtr<FJsonValue>& User : Users)
+		{
+			TSharedPtr<FJsonObject> UserObject = User->AsObject();
+			if (UserObject->HasField(TEXT("current")) && UserObject->GetBoolField(TEXT("current")))
+			{
+				CurrentUser = UserObject->GetStringField(TEXT("email"));
+				break;
+			}
 		}
 	}
 
-	return MakeError(TEXT("Could not find current user"));
+	if (CurrentUser.IsEmpty())
+	{
+		return MakeError(TEXT("Could not find current user"));
+	}
+
+	UE_LOG(LogAnchorpointCli, Log, TEXT("Current user found: %s"), *CurrentUser);
+	return MakeValue(CurrentUser);
 }
 
 TValueOrError<FString, FString> AnchorpointCliOperations::GetUserDisplayName(const FString& InUserEmail)
@@ -263,27 +282,46 @@ TValueOrError<FString, FString> AnchorpointCliOperations::GetUserDisplayName(con
 		return MakeValue(*CachedDisplayName);
 	}
 
-	FString UserCommand = TEXT("user list");
-	FCliResult ProcessOutput = AnchorpointCliCommands::RunApCommand(UserCommand);
-	if (!ProcessOutput.DidSucceed())
-	{
-		return MakeError(ProcessOutput.GetBestError());
-	}
-
 	static FCriticalSection CachedUsersMutex;
 	FScopeLock CachedUsersUpdateLock(&CachedUsersMutex);
 
-	TArray<TSharedPtr<FJsonValue>> Users = ProcessOutput.OutputAsJsonArray();
-	CachedUsers.Empty();
-
-	for (const TSharedPtr<FJsonValue> User : Users)
+	if (FString* CachedDisplayName = CachedUsers.Find(InUserEmail))
 	{
-		TSharedPtr<FJsonObject> UserObject = User->AsObject();
+		// There is a chance it was resolved by the time we acquired the mutex
+		return MakeValue(*CachedDisplayName);
+	}
 
-		const FString Email = UserObject->GetStringField(TEXT("email"));
-		const FString Name = UserObject->GetStringField(TEXT("name"));
+	if (FAnchorpointCliModule::Get().IsCliV2())
+	{
+		TValueOrError<TMap<FString, FString>, FString> UsersResult = AnchorpointCliOperationsV2::GetUsers();
+		if (UsersResult.HasError())
+		{
+			return MakeError(UsersResult.StealError());
+		}
 
-		CachedUsers.Add(Email, Name);
+		CachedUsers = UsersResult.StealValue();
+	}
+	else
+	{
+		FString UserCommand = TEXT("user list");
+		FCliResult ProcessOutput = AnchorpointCliCommands::RunApCommand(UserCommand);
+		if (!ProcessOutput.DidSucceed())
+		{
+			return MakeError(ProcessOutput.GetBestError());
+		}
+
+		TArray<TSharedPtr<FJsonValue>> Users = ProcessOutput.OutputAsJsonArray();
+		CachedUsers.Empty();
+
+		for (const TSharedPtr<FJsonValue> User : Users)
+		{
+			TSharedPtr<FJsonObject> UserObject = User->AsObject();
+
+			const FString Email = UserObject->GetStringField(TEXT("email"));
+			const FString Name = UserObject->GetStringField(TEXT("name"));
+
+			CachedUsers.Add(Email, Name);
+		}
 	}
 
 	if (FString* CachedDisplayName = CachedUsers.Find(InUserEmail))
@@ -297,6 +335,11 @@ TValueOrError<FString, FString> AnchorpointCliOperations::GetUserDisplayName(con
 TValueOrError<FAnchorpointStatus, FString> AnchorpointCliOperations::GetStatus(const TArray<FString>& InFiles, bool bForced)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AnchorpointCliOperations::GetStatus);
+
+	if (FAnchorpointCliModule::Get().IsCliV2())
+	{
+		return AnchorpointCliOperationsV2::GetStatus(InFiles);
+	}
 
 	UAnchorpointCliConnectSubsystem* ConnectSubsystem = GEditor->GetEditorSubsystem<UAnchorpointCliConnectSubsystem>();
 	TOptional<FAnchorpointStatus> CachedStatus = ConnectSubsystem ? ConnectSubsystem->GetCachedStatus() : TOptional<FAnchorpointStatus>();
@@ -370,6 +413,11 @@ TValueOrError<FAnchorpointLocks, FString> AnchorpointCliOperations::GetLockedFil
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AnchorpointCliOperations::GetLockedFiles);
 
+	if (FAnchorpointCliModule::Get().IsCliV2())
+	{
+		return AnchorpointCliOperationsV2::GetLockedFiles();
+	}
+
 	FString ListCommand = TEXT("lock list");
 	FCliResult ProcessOutput = AnchorpointCliCommands::RunApCommand(ListCommand);
 	if (!ProcessOutput.DidSucceed())
@@ -396,6 +444,11 @@ TValueOrError<FAnchorpointLocks, FString> AnchorpointCliOperations::GetLockedFil
 TValueOrError<FAnchorpointOutdated, FString> AnchorpointCliOperations::GetOutdatedFiles()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AnchorpointCliOperations::GetOutdatedFiles);
+
+	if (FAnchorpointCliModule::Get().IsCliV2())
+	{
+		return AnchorpointCliOperationsV2::GetOutdatedFiles();
+	}
 
 	FString StatusCommand = TEXT("status --outdated");
 	FCliResult ProcessOutput = AnchorpointCliCommands::RunApCommand(StatusCommand);
@@ -448,6 +501,11 @@ TValueOrError<FString, FString> AnchorpointCliOperations::LockFiles(const TArray
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AnchorpointCliOperations::LockFiles);
 
+	if (FAnchorpointCliModule::Get().IsCliV2())
+	{
+		return AnchorpointCliOperationsV2::LockFiles(InFiles);
+	}
+
 	TArray<FString> LockParams;
 	LockParams.Add(TEXT("lock create"));
 	LockParams.Add(TEXT("--git"));
@@ -479,6 +537,11 @@ TValueOrError<FString, FString> AnchorpointCliOperations::UnlockFiles(const TArr
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AnchorpointCliOperations::UnlockFiles);
 
+	if (FAnchorpointCliModule::Get().IsCliV2())
+	{
+		return AnchorpointCliOperationsV2::UnlockFiles(InFiles);
+	}
+
 	TArray<FString> UnlockParams;
 	UnlockParams.Add(TEXT("lock remove"));
 	UnlockParams.Add(TEXT("--files"));
@@ -506,6 +569,11 @@ TValueOrError<FString, FString> AnchorpointCliOperations::Revert(const TArray<FS
 	if (InFiles.IsEmpty())
 	{
 		return MakeValue(TEXT("No files to revert"));
+	}
+
+	if (FAnchorpointCliModule::Get().IsCliV2())
+	{
+		return AnchorpointCliOperationsV2::Revert(InFiles);
 	}
 
 	TArray<FString> RevertParams;
@@ -573,6 +641,11 @@ TValueOrError<FString, FString> AnchorpointCliOperations::SubmitFiles(TArray<FSt
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AnchorpointCliOperations::SubmitFiles);
 
+	if (FAnchorpointCliModule::Get().IsCliV2())
+	{
+		return AnchorpointCliOperationsV2::SubmitFiles(InFiles, InMessage);
+	}
+
 	TArray<FString> SubmitParams;
 	SubmitParams.Add(TEXT("sync"));
 	SubmitParams.Add(TEXT("--noProjectSaved"));
@@ -608,6 +681,11 @@ TValueOrError<FString, FString> AnchorpointCliOperations::SubmitFiles(TArray<FSt
 TValueOrError<FAnchorpointHistory, FString> AnchorpointCliOperations::GetHistoryInfo(const FString& InFile)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AnchorpointCliOperations::GetHistoryInfo);
+
+	if (FAnchorpointCliModule::Get().IsCliV2())
+	{
+		return AnchorpointCliOperationsV2::GetHistoryInfo(InFile);
+	}
 
 	TArray<FString> HistoryParams;
 	HistoryParams.Add(TEXT("log"));
