@@ -157,11 +157,6 @@ TValueOrError<TMap<FString, FString>, FString> AnchorpointCliOperationsV2::GetUs
 		const FString Email = JsonHelpers::GetStringField(MemberObject, TEXT("email"));
 		const FString Name = JsonHelpers::GetStringField(MemberObject, TEXT("name"));
 
-		if (Email.IsEmpty() || Name.IsEmpty())
-		{
-			continue;
-		}
-
 		Users.Add(Email, Name);
 	}
 
@@ -206,11 +201,6 @@ TValueOrError<FAnchorpointStatus, FString> AnchorpointCliOperationsV2::GetStatus
 		const FString FromPath = JsonHelpers::GetStringField(ChangeObject, TEXT("from"));
 		const bool bStaged = JsonHelpers::GetBoolField(ChangeObject, TEXT("staged"));
 
-		if (Path.IsEmpty() || FileStatus.IsEmpty())
-		{
-			continue;
-		}
-
 		const EAnchorpointFileOperation Operation = FileOperationFromString(FileStatus);
 		FAnchorpointFileStates& FileStates = bStaged ? Status.Staged : Status.NotStaged;
 
@@ -228,11 +218,6 @@ TValueOrError<FAnchorpointStatus, FString> AnchorpointCliOperationsV2::GetStatus
 	for (const TSharedPtr<FJsonValue>& OutdatedFile : JsonHelpers::GetArrayField(Object, TEXT("outdated")))
 	{
 		const FString Path = JsonHelpers::GetStringField(OutdatedFile->AsObject(), TEXT("path"));
-
-		if (Path.IsEmpty())
-		{
-			continue;
-		}
 
 		Status.Outdated.Add(AnchorpointCliOperations::ConvertApInternalToFull(Path));
 	}
@@ -271,11 +256,6 @@ TValueOrError<FAnchorpointLocks, FString> AnchorpointCliOperationsV2::GetLockedF
 		const TSharedPtr<FJsonObject> LockObject = Lock->AsObject();
 		const FString Path = JsonHelpers::GetStringField(LockObject, TEXT("path"));
 		const FString LockedBy = JsonHelpers::GetStringField(LockObject, TEXT("holder_email"));
-
-		if (Path.IsEmpty() || LockedBy.IsEmpty())
-		{
-			continue;
-		}
 
 		Locks.Add(AnchorpointCliOperations::ConvertApInternalToFull(Path), LockedBy);
 	}
@@ -618,11 +598,6 @@ TValueOrError<FAnchorpointFileStates, FString> AnchorpointCliOperationsV2::GetCh
 		const FString Path = JsonHelpers::GetStringField(FileObject, TEXT("path"));
 		const FString Status = JsonHelpers::GetStringField(FileObject, TEXT("status"));
 		const FString FromPath = JsonHelpers::GetStringField(FileObject, TEXT("from"));
-
-		if (Path.IsEmpty() || Status.IsEmpty())
-		{
-			continue;
-		}
 
 		const EAnchorpointFileOperation Operation = FileOperationFromString(Status);
 
