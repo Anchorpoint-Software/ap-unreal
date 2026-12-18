@@ -40,6 +40,51 @@ namespace
 
 		return EAnchorpointFileOperation::Invalid;
 	}
+
+	// Note: The JSON helpers return an empty value when the object is invalid or the field is missing, so they can be chained and assigned inline
+	namespace JsonHelpers
+	{
+		FString GetStringField(const TSharedPtr<FJsonObject>& InObject, FStringView InField)
+		{
+			FString Value;
+			if (InObject.IsValid())
+			{
+				InObject->TryGetStringField(InField, Value);
+			}
+			return Value;
+		}
+
+		bool GetBoolField(const TSharedPtr<FJsonObject>& InObject, FStringView InField)
+		{
+			bool bValue = false;
+			if (InObject.IsValid())
+			{
+				InObject->TryGetBoolField(InField, bValue);
+			}
+			return bValue;
+		}
+
+		int64 GetInt64Field(const TSharedPtr<FJsonObject>& InObject, FStringView InField)
+		{
+			int64 Value = 0;
+			if (InObject.IsValid())
+			{
+				InObject->TryGetNumberField(InField, Value);
+			}
+			return Value;
+		}
+
+		const TArray<TSharedPtr<FJsonValue>>& GetArrayField(const TSharedPtr<FJsonObject>& InObject, FStringView InField)
+		{
+			static const TArray<TSharedPtr<FJsonValue>> EmptyArray;
+			const TArray<TSharedPtr<FJsonValue>>* Value = &EmptyArray;
+			if (InObject.IsValid())
+			{
+				InObject->TryGetArrayField(InField, Value);
+			}
+			return *Value;
+		}
+	}
 }
 
 TValueOrError<bool, FString> AnchorpointCliOperationsV2::IsLoggedIn()
@@ -79,7 +124,7 @@ TValueOrError<FString, FString> AnchorpointCliOperationsV2::GetCurrentUser()
 		return MakeError(TEXT("Failed to parse output to JSON."));
 	}
 
-	FString Email; Object->TryGetStringField(TEXT("email"), Email);
+	const FString Email = JsonHelpers::GetStringField(Object, TEXT("email"));
 	if (Email.IsEmpty())
 	{
 		return MakeError(TEXT("Could not find current user"));
@@ -100,22 +145,17 @@ TValueOrError<TMap<FString, FString>, FString> AnchorpointCliOperationsV2::GetUs
 
 	// Example output: {"members":[{"name":"John Doe","email":"john@doe.com","role":"Owner",...}],"invitations":[]}
 	TSharedPtr<FJsonObject> Object = ProcessOutput.OutputAsJsonObject();
-	if (!Object.IsValid() || !Object->HasTypedField<EJson::Array>(TEXT("members")))
+	if (!Object.IsValid())
 	{
 		return MakeError(TEXT("Failed to parse output to JSON."));
 	}
 
 	TMap<FString, FString> Users;
-	for (const TSharedPtr<FJsonValue>& Member : Object->GetArrayField(TEXT("members")))
+	for (const TSharedPtr<FJsonValue>& Member : JsonHelpers::GetArrayField(Object, TEXT("members")))
 	{
 		const TSharedPtr<FJsonObject> MemberObject = Member->AsObject();
-		if (!MemberObject.IsValid())
-		{
-			continue;
-		}
-
-		FString Email; MemberObject->TryGetStringField(TEXT("email"), Email);
-		FString Name; MemberObject->TryGetStringField(TEXT("name"), Name);
+		const FString Email = JsonHelpers::GetStringField(MemberObject, TEXT("email"));
+		const FString Name = JsonHelpers::GetStringField(MemberObject, TEXT("name"));
 
 		if (Email.IsEmpty() || Name.IsEmpty())
 		{
@@ -150,26 +190,21 @@ TValueOrError<FAnchorpointStatus, FString> AnchorpointCliOperationsV2::GetStatus
 
 	// Example output: {"vcs":"git","branch":"main","changes":[{"path":"Content/Hero.uasset","status":"modified","staged":false,"from":null}],"outdated":[{"path":"Content/Map.umap",...}]}
 	TSharedPtr<FJsonObject> Object = ProcessOutput.OutputAsJsonObject();
-	if (!Object.IsValid() || !Object->HasTypedField<EJson::Array>(TEXT("changes")) || !Object->HasTypedField<EJson::Array>(TEXT("outdated")))
+	if (!Object.IsValid())
 	{
 		return MakeError(TEXT("Failed to parse output to JSON."));
 	}
 
 	FAnchorpointStatus Status;
-	Object->TryGetStringField(TEXT("branch"), Status.CurrentBranch);
+	Status.CurrentBranch = JsonHelpers::GetStringField(Object, TEXT("branch"));
 
-	for (const TSharedPtr<FJsonValue>& Change : Object->GetArrayField(TEXT("changes")))
+	for (const TSharedPtr<FJsonValue>& Change : JsonHelpers::GetArrayField(Object, TEXT("changes")))
 	{
 		const TSharedPtr<FJsonObject> ChangeObject = Change->AsObject();
-		if (!ChangeObject.IsValid())
-		{
-			continue;
-		}
-
-		FString Path; ChangeObject->TryGetStringField(TEXT("path"), Path);
-		FString FileStatus; ChangeObject->TryGetStringField(TEXT("status"), FileStatus);
-		FString FromPath; ChangeObject->TryGetStringField(TEXT("from"), FromPath);
-		bool bStaged = false; ChangeObject->TryGetBoolField(TEXT("staged"), bStaged);
+		const FString Path = JsonHelpers::GetStringField(ChangeObject, TEXT("path"));
+		const FString FileStatus = JsonHelpers::GetStringField(ChangeObject, TEXT("status"));
+		const FString FromPath = JsonHelpers::GetStringField(ChangeObject, TEXT("from"));
+		const bool bStaged = JsonHelpers::GetBoolField(ChangeObject, TEXT("staged"));
 
 		if (Path.IsEmpty() || FileStatus.IsEmpty())
 		{
@@ -190,15 +225,9 @@ TValueOrError<FAnchorpointStatus, FString> AnchorpointCliOperationsV2::GetStatus
 		FileStates.Add(AnchorpointCliOperations::ConvertApInternalToFull(Path), Operation);
 	}
 
-	for (const TSharedPtr<FJsonValue>& OutdatedFile : Object->GetArrayField(TEXT("outdated")))
+	for (const TSharedPtr<FJsonValue>& OutdatedFile : JsonHelpers::GetArrayField(Object, TEXT("outdated")))
 	{
-		const TSharedPtr<FJsonObject> OutdatedObject = OutdatedFile->AsObject();
-		if (!OutdatedObject.IsValid())
-		{
-			continue;
-		}
-
-		FString Path; OutdatedObject->TryGetStringField(TEXT("path"), Path);
+		const FString Path = JsonHelpers::GetStringField(OutdatedFile->AsObject(), TEXT("path"));
 
 		if (Path.IsEmpty())
 		{
@@ -231,22 +260,17 @@ TValueOrError<FAnchorpointLocks, FString> AnchorpointCliOperationsV2::GetLockedF
 
 	// Example output: {"locks":[{"id":"<id>","path":"Content/Hero.uasset","holder_name":"John Doe","holder_email":"john@doe.com",...}]}
 	TSharedPtr<FJsonObject> Object = ProcessOutput.OutputAsJsonObject();
-	if (!Object.IsValid() || !Object->HasTypedField<EJson::Array>(TEXT("locks")))
+	if (!Object.IsValid())
 	{
 		return MakeError(TEXT("Failed to parse output to JSON."));
 	}
 
 	FAnchorpointLocks Locks;
-	for (const TSharedPtr<FJsonValue>& Lock : Object->GetArrayField(TEXT("locks")))
+	for (const TSharedPtr<FJsonValue>& Lock : JsonHelpers::GetArrayField(Object, TEXT("locks")))
 	{
 		const TSharedPtr<FJsonObject> LockObject = Lock->AsObject();
-		if (!LockObject.IsValid())
-		{
-			continue;
-		}
-
-		FString Path; LockObject->TryGetStringField(TEXT("path"), Path);
-		FString LockedBy; LockObject->TryGetStringField(TEXT("holder_email"), LockedBy);
+		const FString Path = JsonHelpers::GetStringField(LockObject, TEXT("path"));
+		const FString LockedBy = JsonHelpers::GetStringField(LockObject, TEXT("holder_email"));
 
 		if (Path.IsEmpty() || LockedBy.IsEmpty())
 		{
@@ -390,20 +414,15 @@ TValueOrError<FAnchorpointConflictStatus, FString> AnchorpointCliOperationsV2::G
 
 	// Example output: {"conflicts":[{"path":"Content/Hero.uasset",...}]}
 	TSharedPtr<FJsonObject> Object = ProcessOutput.OutputAsJsonObject();
-	if (!Object.IsValid() || !Object->HasTypedField<EJson::Array>(TEXT("conflicts")))
+	if (!Object.IsValid())
 	{
 		return MakeError(TEXT("Failed to parse output to JSON."));
 	}
 
-	for (const TSharedPtr<FJsonValue>& Conflict : Object->GetArrayField(TEXT("conflicts")))
+	for (const TSharedPtr<FJsonValue>& Conflict : JsonHelpers::GetArrayField(Object, TEXT("conflicts")))
 	{
 		const TSharedPtr<FJsonObject> ConflictObject = Conflict->AsObject();
-		if (!ConflictObject.IsValid())
-		{
-			continue;
-		}
-
-		FString Path; ConflictObject->TryGetStringField(TEXT("path"), Path);
+		const FString Path = JsonHelpers::GetStringField(ConflictObject, TEXT("path"));
 
 		if (Path != AnchorpointCliOperations::ConvertFullPathToApInternal(InFile))
 		{
@@ -442,27 +461,20 @@ TValueOrError<FAnchorpointHistory, FString> AnchorpointCliOperationsV2::GetHisto
 
 	// Example output: {"commits":[{"id":"a68dbe41...","author":"John Doe","author_email":"john@doe.com","timestamp":1789654835,"subject":"Update the hero",...}]}
 	TSharedPtr<FJsonObject> Object = ProcessOutput.OutputAsJsonObject();
-	if (!Object.IsValid() || !Object->HasTypedField<EJson::Array>(TEXT("commits")))
+	if (!Object.IsValid())
 	{
 		return MakeError(TEXT("Failed to parse output to JSON."));
 	}
 
 	FAnchorpointHistory History;
-	for (const TSharedPtr<FJsonValue>& Commit : Object->GetArrayField(TEXT("commits")))
+	for (const TSharedPtr<FJsonValue>& Commit : JsonHelpers::GetArrayField(Object, TEXT("commits")))
 	{
 		const TSharedPtr<FJsonObject> CommitObject = Commit->AsObject();
-		if (!CommitObject.IsValid())
-		{
-			continue;
-		}
-
 		FAnchorpointHistoryEntry Entry;
-		CommitObject->TryGetStringField(TEXT("id"), Entry.Commit);
-		CommitObject->TryGetStringField(TEXT("author"), Entry.Author);
-		CommitObject->TryGetStringField(TEXT("subject"), Entry.Message);
-
-		int64 Timestamp = 0; CommitObject->TryGetNumberField(TEXT("timestamp"), Timestamp);
-		Entry.Date = FDateTime::FromUnixTimestamp(Timestamp);
+		Entry.Commit = JsonHelpers::GetStringField(CommitObject, TEXT("id"));
+		Entry.Author = JsonHelpers::GetStringField(CommitObject, TEXT("author"));
+		Entry.Message = JsonHelpers::GetStringField(CommitObject, TEXT("subject"));
+		Entry.Date = FDateTime::FromUnixTimestamp(JsonHelpers::GetInt64Field(CommitObject, TEXT("timestamp")));
 
 		History.Add(Entry);
 	}
@@ -546,14 +558,14 @@ TValueOrError<FString, FString> AnchorpointCliOperationsV2::GetCurrentCommitId()
 
 	// Example output: {"commits":[{"id":"a68dbe41...","author":"...","subject":"...","timestamp":1789654835}]}
 	TSharedPtr<FJsonObject> Object = ProcessOutput.OutputAsJsonObject();
-	if (!Object.IsValid() || !Object->HasTypedField<EJson::Array>(TEXT("commits")))
+	if (!Object.IsValid())
 	{
 		return MakeError(TEXT("Failed to parse output to JSON."));
 	}
 
-	const TArray<TSharedPtr<FJsonValue>>& Commits = Object->GetArrayField(TEXT("commits"));
+	const TArray<TSharedPtr<FJsonValue>>& Commits = JsonHelpers::GetArrayField(Object, TEXT("commits"));
 	const TSharedPtr<FJsonObject> HeadCommit = !Commits.IsEmpty() ? Commits[0]->AsObject() : nullptr;
-	const FString CommitId = HeadCommit.IsValid() ? HeadCommit->GetStringField(TEXT("id")) : TEXT("");
+	const FString CommitId = JsonHelpers::GetStringField(HeadCommit, TEXT("id"));
 	if (CommitId.IsEmpty())
 	{
 		return MakeError(TEXT("No commit id received"));
@@ -594,23 +606,18 @@ TValueOrError<FAnchorpointFileStates, FString> AnchorpointCliOperationsV2::GetCh
 
 	// Example output: {"files":[{"path":"Game/Content/Maps/Main.umap","status":"modified","from":null,...}]}
 	TSharedPtr<FJsonObject> Object = ProcessOutput.OutputAsJsonObject();
-	if (!Object.IsValid() || !Object->HasTypedField<EJson::Array>(TEXT("files")))
+	if (!Object.IsValid())
 	{
 		return MakeError(TEXT("Failed to parse output to JSON."));
 	}
 
 	FAnchorpointFileStates Result;
-	for (const TSharedPtr<FJsonValue>& File : Object->GetArrayField(TEXT("files")))
+	for (const TSharedPtr<FJsonValue>& File : JsonHelpers::GetArrayField(Object, TEXT("files")))
 	{
 		const TSharedPtr<FJsonObject> FileObject = File->AsObject();
-		if (!FileObject.IsValid())
-		{
-			continue;
-		}
-
-		FString Path; FileObject->TryGetStringField(TEXT("path"), Path);
-		FString Status; FileObject->TryGetStringField(TEXT("status"), Status);
-		FString FromPath; FileObject->TryGetStringField(TEXT("from"), FromPath);
+		const FString Path = JsonHelpers::GetStringField(FileObject, TEXT("path"));
+		const FString Status = JsonHelpers::GetStringField(FileObject, TEXT("status"));
+		const FString FromPath = JsonHelpers::GetStringField(FileObject, TEXT("from"));
 
 		if (Path.IsEmpty() || Status.IsEmpty())
 		{
