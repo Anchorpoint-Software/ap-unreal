@@ -621,9 +621,10 @@ bool FAnchorpointCheckInWorker::Execute(FAnchorpointSourceControlCommand& InComm
 	//TODO: Since we are running the lock with --git & --keep should we unlock the files automatically?
 
 	TSharedRef<FCheckIn> Operation = StaticCastSharedRef<FCheckIn>(InCommand.Operation);
+	bool bKeepCheckedOut = Operation->GetKeepCheckedOut();
 	const FString Message = Operation->GetDescription().ToString();
 
-	TValueOrError<FString, FString> SubmitResult = AnchorpointCliOperations::SubmitFiles(InCommand.Files, Message);
+	TValueOrError<FString, FString> SubmitResult = AnchorpointCliOperations::SubmitFiles(InCommand.Files, Message, bKeepCheckedOut);
 
 	if (SubmitResult.HasError())
 	{
