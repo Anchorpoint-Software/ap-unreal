@@ -11,7 +11,7 @@
 #include <Interfaces/IPluginManager.h>
 
 #include "AnchorpointCli.h"
-#include "AnchorpointCliConnectSubsystem.h"
+#include "AnchorpointCliConnectSubsystemV1.h"
 #include "AnchorpointCliOperations.h"
 #include "AnchorpointCliStatus.h"
 #include "AnchorpointHacks.h"
@@ -503,7 +503,7 @@ TSharedRef<SWidget> FAnchorpointSourceControlProvider::MakeSettingsWidget() cons
 
 void FAnchorpointSourceControlProvider::OnConnected()
 {
-	if (UAnchorpointCliConnectSubsystem* ConnectSubsystem = GEditor->GetEditorSubsystem<UAnchorpointCliConnectSubsystem>())
+	if (UAnchorpointCliConnectSubsystemV1* ConnectSubsystem = GEditor->GetEditorSubsystem<UAnchorpointCliConnectSubsystemV1>())
 	{
 		ConnectSubsystem->OnAssetSavedPatchStatus.BindRaw(this, &FAnchorpointSourceControlProvider::OnAssetSavedPatchStatus);
 		ConnectSubsystem->OnMessageReceivedPatchStatus.BindRaw(this, &FAnchorpointSourceControlProvider::OnMessageReceivedPatchStatus);
