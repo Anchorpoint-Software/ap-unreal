@@ -14,7 +14,7 @@ namespace AnchorpointCliOperationsV2
 	TValueOrError<FAnchorpointLocks, FString> GetLockedFiles(const TArray<FString>& InFiles);
 	TValueOrError<FAnchorpointOutdated, FString> GetOutdatedFiles();
 	TValueOrError<FString, FString> LockFiles(const TArray<FString>& InFiles);
-	TValueOrError<FString, FString> UnlockFiles(const TArray<FString>& InFiles);
+	TValueOrError<FString, FString> UnlockFiles(const TArray<FString>& InFiles, bool bInReleaseWithChanges);
 	TValueOrError<FString, FString> Revert(const TArray<FString>& InFiles);
 	TValueOrError<FString, FString> SubmitFiles(const TArray<FString>& InFiles, const FString& InMessage, bool bInKeepCheckedOut);
 

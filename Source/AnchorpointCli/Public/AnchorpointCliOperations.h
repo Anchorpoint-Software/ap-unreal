@@ -46,7 +46,7 @@ namespace AnchorpointCliOperations
 	ANCHORPOINTCLI_API TValueOrError<FAnchorpointOutdated, FString> GetOutdatedFiles();
 	ANCHORPOINTCLI_API TValueOrError<FString, FString> DisableAutoLock();
 	ANCHORPOINTCLI_API TValueOrError<FString, FString> LockFiles(const TArray<FString>& InFiles);
-	ANCHORPOINTCLI_API TValueOrError<FString, FString> UnlockFiles(const TArray<FString>& InFiles);
+	ANCHORPOINTCLI_API TValueOrError<FString, FString> UnlockFiles(const TArray<FString>& InFiles, bool bInReleaseWithChanges = false);
 	ANCHORPOINTCLI_API TValueOrError<FString, FString> Revert(const TArray<FString>& InFiles);
 	ANCHORPOINTCLI_API TValueOrError<FString, FString> DeleteFiles(const TArray<FString>& InFiles);
 	ANCHORPOINTCLI_API TValueOrError<FString, FString> SubmitFiles(const TArray<FString> InFiles, const FString& InMessage, bool bInKeepCheckedOut);

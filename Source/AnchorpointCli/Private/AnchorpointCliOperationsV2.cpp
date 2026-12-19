@@ -309,7 +309,7 @@ TValueOrError<FString, FString> AnchorpointCliOperationsV2::LockFiles(const TArr
 	return MakeValue(TEXT("Success"));
 }
 
-TValueOrError<FString, FString> AnchorpointCliOperationsV2::UnlockFiles(const TArray<FString>& InFiles)
+TValueOrError<FString, FString> AnchorpointCliOperationsV2::UnlockFiles(const TArray<FString>& InFiles, bool bInReleaseWithChanges)
 {
 	if (InFiles.IsEmpty())
 	{
@@ -317,7 +317,12 @@ TValueOrError<FString, FString> AnchorpointCliOperationsV2::UnlockFiles(const TA
 		return MakeValue(TEXT("No files to unlock"));
 	}
 
-	FString UnlockCommand = TEXT("lock release");
+	TArray<FString> UnlockParameters;
+	UnlockParameters.Add(TEXT("lock release"));
+	UnlockParameters.Add(bInReleaseWithChanges ? TEXT("--with-work") : TEXT(""));
+
+	const FString UnlockCommand = FString::Join(UnlockParameters, TEXT(" "));
+
 	FCliParametersV2 Parameters = {UnlockCommand};
 
 	for (const FString& File : InFiles)
