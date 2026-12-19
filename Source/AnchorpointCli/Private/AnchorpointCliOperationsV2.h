@@ -11,7 +11,7 @@ namespace AnchorpointCliOperationsV2
 	TValueOrError<TMap<FString, FString>, FString> GetUsers();
 
 	TValueOrError<FAnchorpointStatus, FString> GetStatus(const TArray<FString>& InFiles);
-	TValueOrError<FAnchorpointLocks, FString> GetLockedFiles();
+	TValueOrError<FAnchorpointLocks, FString> GetLockedFiles(const TArray<FString>& InFiles);
 	TValueOrError<FAnchorpointOutdated, FString> GetOutdatedFiles();
 	TValueOrError<FString, FString> LockFiles(const TArray<FString>& InFiles);
 	TValueOrError<FString, FString> UnlockFiles(const TArray<FString>& InFiles);

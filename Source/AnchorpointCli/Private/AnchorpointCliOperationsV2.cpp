@@ -222,7 +222,7 @@ TValueOrError<FAnchorpointStatus, FString> AnchorpointCliOperationsV2::GetStatus
 		Status.Outdated.Add(AnchorpointCliOperations::ConvertApInternalToFull(Path));
 	}
 
-	TValueOrError<FAnchorpointLocks, FString> LocksResult = AnchorpointCliOperationsV2::GetLockedFiles();
+	TValueOrError<FAnchorpointLocks, FString> LocksResult = AnchorpointCliOperationsV2::GetLockedFiles(InFiles);
 	if (LocksResult.HasError())
 	{
 		return MakeError(LocksResult.StealError());
@@ -233,10 +233,20 @@ TValueOrError<FAnchorpointStatus, FString> AnchorpointCliOperationsV2::GetStatus
 	return MakeValue(Status);
 }
 
-TValueOrError<FAnchorpointLocks, FString> AnchorpointCliOperationsV2::GetLockedFiles()
+TValueOrError<FAnchorpointLocks, FString> AnchorpointCliOperationsV2::GetLockedFiles(const TArray<FString>& InFiles)
 {
 	FString LockCommand = TEXT("lock list");
-	FCliResult ProcessOutput = AnchorpointCliCommands::RunApCommandV2(LockCommand);
+	FCliParametersV2 Parameters = {LockCommand};
+
+	for (const FString& File : InFiles)
+	{
+		if (AnchorpointCliOperations::IsUnderRepositoryPath(File))
+		{
+			Parameters.Paths.Add(AnchorpointCliOperations::ConvertFullPathToApInternal(File));
+		}
+	}
+
+	FCliResult ProcessOutput = AnchorpointCliCommands::RunApCommandV2(Parameters);
 
 	if (!ProcessOutput.DidSucceed())
 	{

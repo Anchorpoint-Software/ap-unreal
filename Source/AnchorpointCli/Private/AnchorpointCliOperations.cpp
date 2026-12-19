@@ -415,7 +415,7 @@ TValueOrError<FAnchorpointLocks, FString> AnchorpointCliOperations::GetLockedFil
 
 	if (FAnchorpointCliModule::Get().IsCliV2())
 	{
-		return AnchorpointCliOperationsV2::GetLockedFiles();
+		return AnchorpointCliOperationsV2::GetLockedFiles({});
 	}
 
 	FString ListCommand = TEXT("lock list");
