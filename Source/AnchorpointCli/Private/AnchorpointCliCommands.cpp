@@ -229,7 +229,7 @@ FCliResult AnchorpointCliCommands::RunApCommandV2(const FCliParametersV2& InPara
 
 	while (Process->IsRunning())
 	{
-		continue;
+		FPlatformProcess::Sleep(0.01f);
 	}
 
 	FCliResult Result = Process->GetResult();
