@@ -10,7 +10,7 @@
 
 #include "Anchorpoint.h"
 #include "AnchorpointCli.h"
-#include "AnchorpointCliConnectSubsystemV1.h"
+#include "AnchorpointCliConnectSubsystem.h"
 #include "AnchorpointCliOperations.h"
 #include "AnchorpointLog.h"
 #include "AnchorpointPopup.h"
@@ -268,7 +268,7 @@ bool FAnchorpointCheckOutWorker::Execute(FAnchorpointSourceControlCommand& InCom
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(FAnchorpointCheckOutWorker::Execute);
 
-	UAnchorpointCliConnectSubsystemV1* ConnectSubsystem = GEditor->GetEditorSubsystem<UAnchorpointCliConnectSubsystemV1>();
+	UAnchorpointCliConnectSubsystem* ConnectSubsystem = GEditor->GetEditorSubsystem<UAnchorpointCliConnectSubsystem>();
 	FDelegateHandle PreMessageHandle;
 	if (ConnectSubsystem)
 	{

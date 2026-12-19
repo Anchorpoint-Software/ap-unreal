@@ -2,7 +2,7 @@
 
 #include <Misc/AutomationTest.h>
 
-#include "AnchorpointCliConnectSubsystemV1.h"
+#include "AnchorpointCliConnectSubsystem.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(AnchorpointCliConnectSubsystemTests, "Anchorpoint.CliConnect", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
