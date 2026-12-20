@@ -336,12 +336,7 @@ TValueOrError<FAnchorpointStatus, FString> AnchorpointCliOperations::GetStatus(c
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AnchorpointCliOperations::GetStatus);
 
-	if (FAnchorpointCliModule::Get().IsCliV2())
-	{
-		return AnchorpointCliOperationsV2::GetStatus(InFiles);
-	}
-
-	UAnchorpointCliConnectSubsystem* ConnectSubsystem = GEditor->GetEditorSubsystem<UAnchorpointCliConnectSubsystem>();
+	UAnchorpointCliConnectSubsystemBase* ConnectSubsystem = GEditor->GetEditorSubsystem<UAnchorpointCliConnectSubsystemBase>();
 	TOptional<FAnchorpointStatus> CachedStatus = ConnectSubsystem ? ConnectSubsystem->GetCachedStatus() : TOptional<FAnchorpointStatus>();
 
 	// Any non-forced status update can access the cached status for a faster response if available (even if an update is in progress)
@@ -361,41 +356,55 @@ TValueOrError<FAnchorpointStatus, FString> AnchorpointCliOperations::GetStatus(c
 		return MakeValue(CachedStatus.GetValue());
 	}
 
-	TArray<FString> StatusParams;
-	StatusParams.Add(TEXT("status"));
-
-	if (!InFiles.IsEmpty())
+	FAnchorpointStatus Status;
+	if (FAnchorpointCliModule::Get().IsCliV2())
 	{
-		StatusParams.Add(TEXT("--paths"));
-		for (const FString& File : InFiles)
+		TValueOrError<FAnchorpointStatus, FString> StatusResult = AnchorpointCliOperationsV2::GetStatus(InFiles);
+		if (StatusResult.HasError())
 		{
-			if (AnchorpointCliOperations::IsUnderRepositoryPath(File))
+			return MakeError(StatusResult.StealError());
+		}
+
+		Status = StatusResult.StealValue();
+	}
+	else
+	{
+		TArray<FString> StatusParams;
+		StatusParams.Add(TEXT("status"));
+
+		if (!InFiles.IsEmpty())
+		{
+			StatusParams.Add(TEXT("--paths"));
+			for (const FString& File : InFiles)
 			{
-				StatusParams.Add(FString::Printf(TEXT("\"%s\""), *AnchorpointCliOperations::ConvertFullPathToApInternal(File)));
+				if (AnchorpointCliOperations::IsUnderRepositoryPath(File))
+				{
+					StatusParams.Add(FString::Printf(TEXT("\"%s\""), *AnchorpointCliOperations::ConvertFullPathToApInternal(File)));
+				}
 			}
 		}
-	}
 
-	FString StatusCommand = FString::Join(StatusParams, TEXT(" "));
-	FCliResult ProcessOutput = AnchorpointCliCommands::RunApCommand(StatusCommand);
-	if (!ProcessOutput.DidSucceed())
-	{
-		return MakeError(ProcessOutput.GetBestError());
-	}
+		FString StatusCommand = FString::Join(StatusParams, TEXT(" "));
+		FCliResult ProcessOutput = AnchorpointCliCommands::RunApCommand(StatusCommand);
+		if (!ProcessOutput.DidSucceed())
+		{
+			return MakeError(ProcessOutput.GetBestError());
+		}
 
-	TSharedPtr<FJsonObject> Object = ProcessOutput.OutputAsJsonObject();
-	if (!Object.IsValid())
-	{
-		return MakeError(FString::Printf(TEXT("Failed to parse output to JSON.")));
-	}
+		TSharedPtr<FJsonObject> Object = ProcessOutput.OutputAsJsonObject();
+		if (!Object.IsValid())
+		{
+			return MakeError(FString::Printf(TEXT("Failed to parse output to JSON.")));
+		}
 
-	FString Error;
-	if (Object->TryGetStringField(TEXT("error"), Error))
-	{
-		return MakeError(FString::Printf(TEXT("CLI error: %s"), *Error));
-	}
+		FString Error;
+		if (Object->TryGetStringField(TEXT("error"), Error))
+		{
+			return MakeError(FString::Printf(TEXT("CLI error: %s"), *Error));
+		}
 
-	FAnchorpointStatus Status = FAnchorpointStatus::FromJson(Object.ToSharedRef());
+		Status = FAnchorpointStatus::FromJson(Object.ToSharedRef());
+	}
 
 	if (InFiles.IsEmpty())
 	{

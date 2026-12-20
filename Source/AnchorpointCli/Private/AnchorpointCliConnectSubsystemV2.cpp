@@ -63,6 +63,9 @@ void UAnchorpointCliConnectSubsystemV2::OnProcessUpdated()
 
 		if (Type == TEXT("result"))
 		{
+			bCanUseStatusCache = false;
+			ClearStatusCache();
+
 			UE_LOG(LogAnchorpointCli, Display, TEXT("Watch finished: %s"), *Line);
 		}
 	}
@@ -74,12 +77,40 @@ void UAnchorpointCliConnectSubsystemV2::HandleEvent(const TSharedPtr<FJsonObject
 
 	UE_LOG(LogAnchorpointCli, Verbose, TEXT("Anchorpoint Source Control Provider received watch event: %s"), *EventName);
 
+	if (EventName == TEXT("started"))
+	{
+		bCanUseStatusCache = true;
+
+		ClearStatusCache();
+		RefreshStatus(bCanUseStatusCache, {});
+	}
 
 	if (EventName == TEXT("watch_failed"))
 	{
 		const FString Reason = JsonHelpers::GetStringField(InEvent, TEXT("message"));
 
+		bCanUseStatusCache = false;
+		ClearStatusCache();
+
 		UE_LOG(LogAnchorpointCli, Error, TEXT("Anchorpoint watch cannot watch the files: %s"), *Reason);
+	}
+
+	if (EventName == TEXT("lock_acquired")
+		|| EventName == TEXT("lock_released")
+		|| EventName == TEXT("lock_concluded")
+		|| EventName == TEXT("file_outdated")
+		|| EventName == TEXT("file_current")
+		|| EventName == TEXT("changes")
+		|| EventName == TEXT("head")
+		|| EventName == TEXT("branch")
+		|| EventName == TEXT("remote")
+		|| EventName == TEXT("locks_state")
+		|| EventName == TEXT("operation"))
+	{
+		ensureAlways(bCanUseStatusCache);
+
+		ClearStatusCache();
+		RefreshStatus(true, {});
 	}
 }
 
