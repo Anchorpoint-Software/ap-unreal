@@ -65,6 +65,68 @@ void UAnchorpointCliConnectSubsystemBase::RefreshConnection()
 	TickConnection();
 }
 
+TArray<FString> UAnchorpointCliConnectSubsystemBase::SplitJsonObjects(const FString& InOutput, FString& OutRemainder)
+{
+	// Note: The process joins its output chunks with line terminators, they can be removed because JSON never contains raw newlines
+	FString Output = InOutput;
+	Output.ReplaceInline(TEXT("\t"), TEXT(""));
+	Output.ReplaceInline(TEXT("\r"), TEXT(""));
+	Output.ReplaceInline(TEXT("\n"), TEXT(""));
+
+	TArray<FString> Objects;
+	int32 ObjectStart = INDEX_NONE;
+	int32 Depth = 0;
+	bool bInString = false;
+	bool bEscaped = false;
+
+	for (int32 Index = 0; Index < Output.Len(); Index++)
+	{
+		const TCHAR Char = Output[Index];
+
+		if (bInString)
+		{
+			if (bEscaped)
+			{
+				bEscaped = false;
+			}
+			else if (Char == TEXT('\\'))
+			{
+				bEscaped = true;
+			}
+			else if (Char == TEXT('"'))
+			{
+				bInString = false;
+			}
+			continue;
+		}
+
+		if (Char == TEXT('"'))
+		{
+			bInString = true;
+		}
+		else if (Char == TEXT('{'))
+		{
+			if (Depth == 0)
+			{
+				ObjectStart = Index;
+			}
+			Depth++;
+		}
+		else if (Char == TEXT('}') && Depth > 0)
+		{
+			Depth--;
+			if (Depth == 0)
+			{
+				Objects.Add(Output.Mid(ObjectStart, Index - ObjectStart + 1));
+				ObjectStart = INDEX_NONE;
+			}
+		}
+	}
+
+	OutRemainder = ObjectStart != INDEX_NONE ? Output.Mid(ObjectStart) : FString();
+	return Objects;
+}
+
 void UAnchorpointCliConnectSubsystemBase::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
