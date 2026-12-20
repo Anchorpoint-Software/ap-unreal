@@ -67,3 +67,19 @@ void UAnchorpointCliConnectSubsystemV2::OnProcessUpdated()
 		}
 	}
 }
+
+void UAnchorpointCliConnectSubsystemV2::HandleEvent(const TSharedPtr<FJsonObject>& InEvent)
+{
+	const FString EventName = JsonHelpers::GetStringField(InEvent, TEXT("event"));
+
+	UE_LOG(LogAnchorpointCli, Verbose, TEXT("Anchorpoint Source Control Provider received watch event: %s"), *EventName);
+
+
+	if (EventName == TEXT("watch_failed"))
+	{
+		const FString Reason = JsonHelpers::GetStringField(InEvent, TEXT("message"));
+
+		UE_LOG(LogAnchorpointCli, Error, TEXT("Anchorpoint watch cannot watch the files: %s"), *Reason);
+	}
+}
+
