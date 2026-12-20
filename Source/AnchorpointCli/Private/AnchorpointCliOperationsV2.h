@@ -4,6 +4,17 @@
 
 #include "AnchorpointCliOperations.h"
 
+class FJsonObject;
+class FJsonValue;
+
+namespace JsonHelpers
+{
+	bool GetBoolField(const TSharedPtr<FJsonObject>& InObject, FStringView InField);
+	int64 GetInt64Field(const TSharedPtr<FJsonObject>& InObject, FStringView InField);
+	FString GetStringField(const TSharedPtr<FJsonObject>& InObject, FStringView InField);
+	const TArray<TSharedPtr<FJsonValue>>& GetArrayField(const TSharedPtr<FJsonObject>& InObject, FStringView InField);
+}
+
 namespace AnchorpointCliOperationsV2
 {
 	TValueOrError<bool, FString> IsLoggedIn();

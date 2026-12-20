@@ -40,51 +40,47 @@ namespace
 
 		return EAnchorpointFileOperation::Invalid;
 	}
+}
 
-	// Note: The JSON helpers return an empty value when the object is invalid or the field is missing, so they can be chained and assigned inline
-	namespace JsonHelpers
+bool JsonHelpers::GetBoolField(const TSharedPtr<FJsonObject>& InObject, FStringView InField)
+{
+	bool bValue = false;
+	if (InObject.IsValid())
 	{
-		FString GetStringField(const TSharedPtr<FJsonObject>& InObject, FStringView InField)
-		{
-			FString Value;
-			if (InObject.IsValid())
-			{
-				InObject->TryGetStringField(InField, Value);
-			}
-			return Value;
-		}
-
-		bool GetBoolField(const TSharedPtr<FJsonObject>& InObject, FStringView InField)
-		{
-			bool bValue = false;
-			if (InObject.IsValid())
-			{
-				InObject->TryGetBoolField(InField, bValue);
-			}
-			return bValue;
-		}
-
-		int64 GetInt64Field(const TSharedPtr<FJsonObject>& InObject, FStringView InField)
-		{
-			int64 Value = 0;
-			if (InObject.IsValid())
-			{
-				InObject->TryGetNumberField(InField, Value);
-			}
-			return Value;
-		}
-
-		const TArray<TSharedPtr<FJsonValue>>& GetArrayField(const TSharedPtr<FJsonObject>& InObject, FStringView InField)
-		{
-			static const TArray<TSharedPtr<FJsonValue>> EmptyArray;
-			const TArray<TSharedPtr<FJsonValue>>* Value = &EmptyArray;
-			if (InObject.IsValid())
-			{
-				InObject->TryGetArrayField(InField, Value);
-			}
-			return *Value;
-		}
+		InObject->TryGetBoolField(InField, bValue);
 	}
+	return bValue;
+}
+
+int64 JsonHelpers::GetInt64Field(const TSharedPtr<FJsonObject>& InObject, FStringView InField)
+{
+	int64 Value = 0;
+	if (InObject.IsValid())
+	{
+		InObject->TryGetNumberField(InField, Value);
+	}
+	return Value;
+}
+
+FString JsonHelpers::GetStringField(const TSharedPtr<FJsonObject>& InObject, FStringView InField)
+{
+	FString Value;
+	if (InObject.IsValid())
+	{
+		InObject->TryGetStringField(InField, Value);
+	}
+	return Value;
+}
+
+const TArray<TSharedPtr<FJsonValue>>& JsonHelpers::GetArrayField(const TSharedPtr<FJsonObject>& InObject, FStringView InField)
+{
+	static const TArray<TSharedPtr<FJsonValue>> EmptyArray;
+	const TArray<TSharedPtr<FJsonValue>>* Value = &EmptyArray;
+	if (InObject.IsValid())
+	{
+		InObject->TryGetArrayField(InField, Value);
+	}
+	return *Value;
 }
 
 TValueOrError<bool, FString> AnchorpointCliOperationsV2::IsLoggedIn()
