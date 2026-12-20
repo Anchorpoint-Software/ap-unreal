@@ -9,6 +9,7 @@
 #include "AnchorpointCli.h"
 #include "AnchorpointCliLog.h"
 #include "AnchorpointCliOperations.h"
+#include "AnchorpointCliOperationsV2.h"
 #include "AnchorpointCliProcess.h"
 
 bool UAnchorpointCliConnectSubsystemV2::ShouldCreateSubsystem(UObject* Outer) const
@@ -53,7 +54,7 @@ void UAnchorpointCliConnectSubsystemV2::OnProcessUpdated()
 			continue;
 		}
 
-		FString Type; Object->TryGetStringField(TEXT("type"), Type);
+		const FString Type = JsonHelpers::GetStringField(Object, TEXT("type"));
 
 		if (Type == TEXT("event"))
 		{
