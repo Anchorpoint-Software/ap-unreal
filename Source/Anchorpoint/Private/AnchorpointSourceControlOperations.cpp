@@ -268,7 +268,7 @@ bool FAnchorpointCheckOutWorker::Execute(FAnchorpointSourceControlCommand& InCom
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(FAnchorpointCheckOutWorker::Execute);
 
-	UAnchorpointCliConnectSubsystem* ConnectSubsystem = GEditor->GetEditorSubsystem<UAnchorpointCliConnectSubsystem>();
+	UAnchorpointCliConnectSubsystemBase* ConnectSubsystem = GEditor->GetEditorSubsystem<UAnchorpointCliConnectSubsystemBase>();
 	FDelegateHandle PreMessageHandle;
 	if (ConnectSubsystem)
 	{
@@ -350,11 +350,11 @@ void FAnchorpointCheckOutWorker::TickWhileInProgress()
 	}
 }
 
-void FAnchorpointCheckOutWorker::OnCliConnectMessage(const FAnchorpointConnectMessage& Message)
+void FAnchorpointCheckOutWorker::OnCliConnectMessage(EAnchorpointFilesChange InType, const TArray<FString>& InFiles)
 {
-	if (Message.Type == TEXT("files locked"))
+	if (InType == EAnchorpointFilesChange::Locked)
 	{
-		NumFilesLockedSinceStart += Message.Files.Num();
+		NumFilesLockedSinceStart += InFiles.Num();
 	}
 }
 

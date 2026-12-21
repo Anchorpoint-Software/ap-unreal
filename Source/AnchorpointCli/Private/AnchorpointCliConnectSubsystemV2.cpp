@@ -12,6 +12,39 @@
 #include "AnchorpointCliOperationsV2.h"
 #include "AnchorpointCliProcess.h"
 
+namespace
+{
+	EAnchorpointFilesChange FilesChangeFromEvent(const FString& InEventName)
+	{
+		if (InEventName == TEXT("lock_acquired"))
+		{
+			return EAnchorpointFilesChange::Locked;
+		}
+
+		if (InEventName == TEXT("lock_released"))
+		{
+			return EAnchorpointFilesChange::Unlocked;
+		}
+
+		if (InEventName == TEXT("lock_concluded"))
+		{
+			return EAnchorpointFilesChange::Unlocked;
+		}
+
+		if (InEventName == TEXT("file_outdated"))
+		{
+			return EAnchorpointFilesChange::Outdated;
+		}
+
+		if (InEventName == TEXT("file_current"))
+		{
+			return EAnchorpointFilesChange::Updated;
+		}
+
+		return EAnchorpointFilesChange::Invalid;
+	}
+}
+
 bool UAnchorpointCliConnectSubsystemV2::ShouldCreateSubsystem(UObject* Outer) const
 {
 	return FAnchorpointCliModule::Get().IsCliV2();
@@ -99,8 +132,29 @@ void UAnchorpointCliConnectSubsystemV2::HandleEvent(const TSharedPtr<FJsonObject
 		|| EventName == TEXT("lock_released")
 		|| EventName == TEXT("lock_concluded")
 		|| EventName == TEXT("file_outdated")
-		|| EventName == TEXT("file_current")
-		|| EventName == TEXT("changes")
+		|| EventName == TEXT("file_current"))
+	{
+		ensureAlways(bCanUseStatusCache);
+
+		const FString Path = JsonHelpers::GetStringField(InEvent, TEXT("path"));
+		const TArray<FString> Files = {AnchorpointCliOperations::ConvertApInternalToFull(Path)};
+
+		const EAnchorpointFilesChange ChangeType = FilesChangeFromEvent(EventName);
+		OnPreMessageHandled.Broadcast(ChangeType, Files);
+
+		if (TryPatchStatus(OnMessageReceivedPatchStatus, ChangeType, Files))
+		{
+			UE_LOG(LogAnchorpointCli, Verbose, TEXT("Cached Status was patched for event: %s"), *EventName);
+			RefreshStatus(false, {});
+		}
+		else
+		{
+			ClearStatusCache();
+			RefreshStatus(true, {});
+		}
+	}
+
+	if (EventName == TEXT("changes")
 		|| EventName == TEXT("head")
 		|| EventName == TEXT("branch")
 		|| EventName == TEXT("remote")

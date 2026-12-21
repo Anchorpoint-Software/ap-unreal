@@ -10,7 +10,7 @@ class FAnchorpointSourceControlState;
 class FAnchorpointSourceControlCommand;
 class IAnchorpointSourceControlWorker;
 struct FAnchorpointStatus;
-struct FAnchorpointConnectMessage;
+enum class EAnchorpointFilesChange : uint8;
 
 class FAnchorpointSourceControlProvider : public ISourceControlProvider
 {
@@ -94,7 +94,7 @@ public:
 	/**
 	 * Tries to patch the cached status when a message is received.
 	 */
-	bool OnMessageReceivedPatchStatus(FAnchorpointStatus& InOutStatus, const FAnchorpointConnectMessage& InMessage);
+	bool OnMessageReceivedPatchStatus(FAnchorpointStatus& InOutStatus, EAnchorpointFilesChange InType, const TArray<FString>& InFiles);
 	/**
 	 * Tries to patch the cached status when an asset is created in memory (e.g. via duplication).
 	 */
