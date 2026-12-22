@@ -80,6 +80,23 @@ struct FCliParameters
 };
 
 /**
+ * Structure representing all the configurable parameters for running a CLI V2 command
+ */
+struct FCliParametersV2
+{
+	FCliParametersV2(const FString& InCommand);
+
+	/**
+	 * The AP CLI V2 command we should run with all the necessary parameters
+	 */
+	FString Command;
+	/**
+	 * Repository relative paths passed to the command via the `--paths-from` flag using a .txt file
+	 */
+	TArray<FString> Paths;
+};
+
+/**
  * Struct representing the output data from a CLI process
  */
 struct FAnchorpointCliProcessOutputData
@@ -114,6 +131,7 @@ public:
 	 * Note: You can start a process directly via exe & args or provide extra parameters via the FCliParameters struct
 	 */
 	bool Launch(const FCliParameters& InParameters);
+	bool Launch(const FCliParametersV2& InParameters);
 	bool Launch(const FString& Executable, const FString& Parameters);
 	/**
 	 * Checks whether the process is still running
