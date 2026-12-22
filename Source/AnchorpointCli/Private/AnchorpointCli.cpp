@@ -91,8 +91,34 @@ FString FAnchorpointCliModule::GetCliPath() const
 #endif
 }
 
+FString FAnchorpointCliModule::GetCliV2Path() const
+{
+	const FString ApExePath = FPlatformMisc::GetEnvironmentVariable(TEXT("AP_EXE"));
+	if (!ApExePath.IsEmpty())
+	{
+		return ApExePath;
+	}
+
+#if PLATFORM_WINDOWS
+	return FPlatformMisc::GetEnvironmentVariable(TEXT("ProgramFiles")) / TEXT("Anchorpoint") / TEXT("ap.exe");
+#elif PLATFORM_MAC
+	return TEXT("/Applications/Anchorpoint.app/Contents/MacOS/ap");
+#endif
+}
+
 FString FAnchorpointCliModule::GetApplicationPath() const
 {
+	if (IsCliV2())
+	{
+		const FString InstallV2Folder = FPaths::GetPath(GetCliV2Path());
+
+#if PLATFORM_WINDOWS
+		return InstallV2Folder / "Anchorpoint for Lore.exe";
+#elif PLATFORM_MAC
+		return InstallV2Folder / "Anchorpoint for Lore";
+#endif
+	}
+
 	const FString InstallFolder = GetInstallFolder();
 
 #if PLATFORM_WINDOWS
@@ -106,6 +132,11 @@ bool FAnchorpointCliModule::IsCurrentProvider() const
 {
 	ISourceControlProvider& Provider = ISourceControlModule::Get().GetProvider();
 	return Provider.IsEnabled() && Provider.GetName().ToString().Contains(TEXT("Anchorpoint"));
+}
+
+bool FAnchorpointCliModule::IsCliV2() const
+{
+	return false;
 }
 
 IMPLEMENT_MODULE(FAnchorpointCliModule, AnchorpointCli)
