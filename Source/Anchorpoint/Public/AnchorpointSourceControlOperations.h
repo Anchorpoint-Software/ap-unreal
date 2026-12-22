@@ -7,6 +7,7 @@
 #include "AnchorpointSourceControlWorker.h"
 
 struct FAnchorpointConnectMessage;
+struct FSlowTask;
 
 class FAnchorpointConnectWorker final : public IAnchorpointSourceControlWorker
 {
@@ -21,6 +22,8 @@ public:
 class FAnchorpointCheckOutWorker final : public IAnchorpointSourceControlWorker
 {
 public:
+	virtual ~FAnchorpointCheckOutWorker() override;
+
 	//~ Begin IAnchorpointSourceControlWorker Interface
 	virtual FName GetName() const override;
 	virtual bool Execute(FAnchorpointSourceControlCommand& InCommand) override;
@@ -30,6 +33,7 @@ public:
 
 private:
 	void OnCliConnectMessage(const FAnchorpointConnectMessage& Message);
+	FSlowTask* GetDialog() const;
 
 	TArray<FAnchorpointSourceControlState> States;
 	int NumFilesLockedSinceStart = 0;
