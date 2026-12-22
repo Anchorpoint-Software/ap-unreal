@@ -23,39 +23,81 @@
 #include "AnchorpointCliOperations.h"
 #include "AnchorpointCliProcess.h"
 
+namespace
+{
+	TArray<FString> SplitJsonObjects(const FString& InOutput, FString& OutRemainder)
+	{
+		// Note: The process joins its output chunks with line terminators, they can be removed because JSON never contains raw newlines
+		FString Output = InOutput;
+		Output.ReplaceInline(TEXT("\t"), TEXT(""));
+		Output.ReplaceInline(TEXT("\r"), TEXT(""));
+		Output.ReplaceInline(TEXT("\n"), TEXT(""));
+
+		TArray<FString> Objects;
+		int32 ObjectStart = INDEX_NONE;
+		int32 Depth = 0;
+		bool bInString = false;
+		bool bEscaped = false;
+
+		for (int32 Index = 0; Index < Output.Len(); Index++)
+		{
+			const TCHAR Char = Output[Index];
+
+			if (bInString)
+			{
+				if (bEscaped)
+				{
+					bEscaped = false;
+				}
+				else if (Char == TEXT('\\'))
+				{
+					bEscaped = true;
+				}
+				else if (Char == TEXT('"'))
+				{
+					bInString = false;
+				}
+				continue;
+			}
+
+			if (Char == TEXT('"'))
+			{
+				bInString = true;
+			}
+			else if (Char == TEXT('{'))
+			{
+				if (Depth == 0)
+				{
+					ObjectStart = Index;
+				}
+				Depth++;
+			}
+			else if (Char == TEXT('}') && Depth > 0)
+			{
+				Depth--;
+				if (Depth == 0)
+				{
+					Objects.Add(Output.Mid(ObjectStart, Index - ObjectStart + 1));
+					ObjectStart = INDEX_NONE;
+				}
+			}
+		}
+
+		OutRemainder = ObjectStart != INDEX_NONE ? Output.Mid(ObjectStart) : FString();
+		return Objects;
+	}
+}
+
 TArray<FString> ParseMessagesIntoArray(const FString& InString)
 {
-	TArray<FString> Messages;
+	FString Remainder;
+	TArray<FString> Messages = SplitJsonObjects(InString, Remainder);
 
-	FString RemainingString = InString;
-
-	while (!RemainingString.IsEmpty())
+	if (!Remainder.IsEmpty())
 	{
-		int32 BracketStart = INDEX_NONE;
-		const bool bValidStart = RemainingString.FindChar(TEXT('{'), BracketStart);
-		int32 BracketEnd = INDEX_NONE;
-		const bool bValidEnd = RemainingString.FindChar(TEXT('}'), BracketEnd);
-
-		if (bValidStart && bValidEnd)
-		{
-			const int32 BracketLen = BracketEnd - BracketStart + 1;
-
-			FString Message = RemainingString.Mid(BracketStart, BracketLen);
-			Message.ReplaceInline(TEXT("\t"), TEXT(""));
-			Message.ReplaceInline(TEXT("\r"), TEXT(""));
-			Message.ReplaceInline(TEXT("\n"), TEXT(""));
-
-			Messages.Add(Message);
-			RemainingString.RemoveAt(BracketStart, BracketLen);
-			RemainingString.TrimStartAndEndInline();
-		}
-		else
-		{
-			// The remaining string has no valid structure, so we just add whatever is left as a message
-			// so JSON parsing can handle the failure later.
-			Messages.Add(RemainingString);
-			RemainingString.Empty();
-		}
+		// The remaining string has no valid structure, so we just add whatever is left as a message
+		// so JSON parsing can handle the failure later.
+		Messages.Add(Remainder);
 	}
 
 	return Messages;
