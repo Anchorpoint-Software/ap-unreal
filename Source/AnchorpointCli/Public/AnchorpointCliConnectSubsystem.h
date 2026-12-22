@@ -51,17 +51,6 @@ class ANCHORPOINTCLI_API UAnchorpointCliConnectSubsystem : public UAnchorpointCl
 {
 	GENERATED_BODY()
 
-public:
-	/**
-	 * Callback executed after a message is received and parsed, but before it is handled
-	 */
-	TMulticastDelegate<void(const FAnchorpointConnectMessage& InMessage)> OnPreMessageHandled;
-	/**
-	 * Delegate executed when a message is received allowing implementer to patch the cached status instead of refreshing it
-	 */
-	using FOnMessageReceivedPatchStatus = TDelegate<bool(FAnchorpointStatus& InOutStatus, const FAnchorpointConnectMessage& InMessage)>;
-	FOnMessageReceivedPatchStatus OnMessageReceivedPatchStatus;
-
 private:
 	//~ Begin UEditorSubsystem Interface
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;

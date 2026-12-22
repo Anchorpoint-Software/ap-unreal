@@ -6,7 +6,7 @@
 #include "AnchorpointSourceControlState.h"
 #include "AnchorpointSourceControlWorker.h"
 
-struct FAnchorpointConnectMessage;
+enum class EAnchorpointFilesChange : uint8;
 struct FSlowTask;
 
 class FAnchorpointConnectWorker final : public IAnchorpointSourceControlWorker
@@ -32,7 +32,7 @@ public:
 	//~ End IAnchorpointSourceControlWorker Interface
 
 private:
-	void OnCliConnectMessage(const FAnchorpointConnectMessage& Message);
+	void OnCliConnectMessage(EAnchorpointFilesChange InType, const TArray<FString>& InFiles);
 	FSlowTask* GetDialog() const;
 
 	TArray<FAnchorpointSourceControlState> States;

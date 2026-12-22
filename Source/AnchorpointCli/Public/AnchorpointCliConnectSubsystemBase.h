@@ -9,6 +9,19 @@
 #include "AnchorpointCliConnectSubsystemBase.generated.h"
 
 class FAnchorpointCliProcess;
+
+/**
+ * Kind of change reported for a set of files by the live connection
+ */
+enum class EAnchorpointFilesChange : uint8
+{
+	Invalid,
+	Locked,
+	Unlocked,
+	Outdated,
+	Updated
+};
+
 /**
  * Subsystem responsible for handling the live connection to the Anchorpoint CLI
  */
@@ -40,6 +53,15 @@ public:
 	 */
 	using FOnInMemoryAssetCreatedPatchStatus = TDelegate<bool(FAnchorpointStatus& InOutStatus, UObject* InAsset)>;
 	FOnInMemoryAssetCreatedPatchStatus OnInMemoryAssetCreatedPatchStatus;
+	/**
+	 * Callback executed after a message is received and parsed, but before it is handled
+	 */
+	TMulticastDelegate<void(EAnchorpointFilesChange InType, const TArray<FString>& InFiles)> OnPreMessageHandled;
+	/**
+	 * Delegate executed when a message is received allowing implementer to patch the cached status instead of refreshing it
+	 */
+	using FOnMessageReceivedPatchStatus = TDelegate<bool(FAnchorpointStatus& InOutStatus, EAnchorpointFilesChange InType, const TArray<FString>& InFiles)>;
+	FOnMessageReceivedPatchStatus OnMessageReceivedPatchStatus;
 	/**
 	 * Checks if the integration is currently connected to the Anchorpoint CLI
 	 */

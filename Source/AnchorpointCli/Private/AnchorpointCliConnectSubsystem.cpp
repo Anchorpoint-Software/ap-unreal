@@ -96,6 +96,31 @@ TArray<FString> ParseMessagesIntoArray(const FString& InString)
 	return Messages;
 }
 
+EAnchorpointFilesChange FilesChangeFromMessageType(const FString& InMessageType)
+{
+	if (InMessageType == TEXT("files locked"))
+	{
+		return EAnchorpointFilesChange::Locked;
+	}
+
+	if (InMessageType == TEXT("files unlocked"))
+	{
+		return EAnchorpointFilesChange::Unlocked;
+	}
+
+	if (InMessageType == TEXT("files outdated"))
+	{
+		return EAnchorpointFilesChange::Outdated;
+	}
+
+	if (InMessageType == TEXT("files updated"))
+	{
+		return EAnchorpointFilesChange::Updated;
+	}
+
+	return EAnchorpointFilesChange::Invalid;
+}
+
 TOptional<TArray<FAnchorpointConnectMessage>> FAnchorpointConnectMessage::ParseStringToMessages(const FString& InString)
 {
 	TArray<FAnchorpointConnectMessage> Messages;
@@ -318,11 +343,12 @@ void UAnchorpointCliConnectSubsystem::HandleMessage(const FAnchorpointConnectMes
 	const FString& MessageType = Message.Type;
 	UE_LOG(LogAnchorpointCli, Verbose, TEXT("Anchorpoint Source Control Provider received message: %s"), *MessageType);
 
-	OnPreMessageHandled.Broadcast(Message);
-
 	if (MessageType == TEXT("files locked") || MessageType == TEXT("files unlocked") || MessageType == TEXT("files outdated") || MessageType == TEXT("files updated"))
 	{
-		if (TryPatchStatus(OnMessageReceivedPatchStatus, Message))
+		const EAnchorpointFilesChange ChangeType = FilesChangeFromMessageType(MessageType);
+		OnPreMessageHandled.Broadcast(ChangeType, Message.Files);
+
+		if (TryPatchStatus(OnMessageReceivedPatchStatus, ChangeType, Message.Files))
 		{
 			UE_LOG(LogAnchorpointCli, Verbose, TEXT("Cached Status was patched for Message: %s"), *MessageType);
 			RefreshStatus(false, {});

@@ -133,7 +133,7 @@ FText FAnchorpointSourceControlProvider::GetStatusText() const
 	StatusMessages.Add(TimeSeconds > 0 ? FString::Printf(TEXT("Last sync %d seconds ago"), TimeSeconds) : TEXT("Not synced yet"));
 	StatusMessages.Add(TEXT(""));
 
-	UAnchorpointCliConnectSubsystem* ConnectSubsystem = GEditor->GetEditorSubsystem<UAnchorpointCliConnectSubsystem>();
+	UAnchorpointCliConnectSubsystemBase* ConnectSubsystem = GEditor->GetEditorSubsystem<UAnchorpointCliConnectSubsystemBase>();
 
 	const bool bCliConnected = ConnectSubsystem && ConnectSubsystem->IsCliConnected();
 	StatusMessages.Add(FString::Printf(TEXT("CLI connected: %s"), *LexToString(bCliConnected)));
@@ -497,7 +497,7 @@ TSharedRef<SWidget> FAnchorpointSourceControlProvider::MakeSettingsWidget() cons
 
 void FAnchorpointSourceControlProvider::OnConnected()
 {
-	if (UAnchorpointCliConnectSubsystem* ConnectSubsystem = GEditor->GetEditorSubsystem<UAnchorpointCliConnectSubsystem>())
+	if (UAnchorpointCliConnectSubsystemBase* ConnectSubsystem = GEditor->GetEditorSubsystem<UAnchorpointCliConnectSubsystemBase>())
 	{
 		ConnectSubsystem->OnAssetSavedPatchStatus.BindRaw(this, &FAnchorpointSourceControlProvider::OnAssetSavedPatchStatus);
 		ConnectSubsystem->OnMessageReceivedPatchStatus.BindRaw(this, &FAnchorpointSourceControlProvider::OnMessageReceivedPatchStatus);
@@ -558,7 +558,7 @@ void FAnchorpointSourceControlProvider::TickDuringModal(float DeltaTime)
 			//NOTE: The purpose of the RefreshOpenPackagesDialog below is to handle the case where users have the "Automatically checkout on Save"
 			// That is not needed in the usual flow because the CheckOut dialog will perform a forced fresh before showing,
 			// So we only need the updates while doing the ProjectConnect optimizations
-			UAnchorpointCliConnectSubsystem* ConnectSubsystem = GEditor->GetEditorSubsystem<UAnchorpointCliConnectSubsystem>();
+			UAnchorpointCliConnectSubsystemBase* ConnectSubsystem = GEditor->GetEditorSubsystem<UAnchorpointCliConnectSubsystemBase>();
 			if (ConnectSubsystem && ConnectSubsystem->GetCachedStatus().IsSet())
 			{
 				FAnchorpointHacksModule::RefreshOpenPackagesDialog();
@@ -650,11 +650,9 @@ bool FAnchorpointSourceControlProvider::OnAssetSavedPatchStatus(FAnchorpointStat
 	return false;
 }
 
-bool FAnchorpointSourceControlProvider::OnMessageReceivedPatchStatus(FAnchorpointStatus& InOutStatus, const FAnchorpointConnectMessage& InMessage)
+bool FAnchorpointSourceControlProvider::OnMessageReceivedPatchStatus(FAnchorpointStatus& InOutStatus, EAnchorpointFilesChange InType, const TArray<FString>& InFiles)
 {
-	const FString& MessageType = InMessage.Type;
-
-	if (MessageType == TEXT("files locked") || MessageType == TEXT("files unlocked"))
+	if (InType == EAnchorpointFilesChange::Locked || InType == EAnchorpointFilesChange::Unlocked)
 	{
 		TValueOrError<FAnchorpointLocks, FString> Locks = AnchorpointCliOperations::GetLockedFiles();
 		if (!Locks.HasValue())
@@ -666,7 +664,7 @@ bool FAnchorpointSourceControlProvider::OnMessageReceivedPatchStatus(FAnchorpoin
 		return true;
 	}
 
-	if (MessageType == TEXT("files outdated") || MessageType == TEXT("files updated"))
+	if (InType == EAnchorpointFilesChange::Outdated || InType == EAnchorpointFilesChange::Updated)
 	{
 		TValueOrError<FAnchorpointOutdated, FString> Outdated = AnchorpointCliOperations::GetOutdatedFiles();
 		if (!Outdated.HasValue())
@@ -781,7 +779,7 @@ ECommandResult::Type FAnchorpointSourceControlProvider::IssueCommand(FAnchorpoin
 
 FText FAnchorpointSourceControlProvider::GetPromptTextForOperation(const FSourceControlOperationRef& InOperation) const
 {
-	const UAnchorpointCliConnectSubsystem* ConnectSubsystem = GEditor->GetEditorSubsystem<UAnchorpointCliConnectSubsystem>();
+	const UAnchorpointCliConnectSubsystemBase* ConnectSubsystem = GEditor->GetEditorSubsystem<UAnchorpointCliConnectSubsystemBase>();
 	if (!ConnectSubsystem || !ConnectSubsystem->IsProjectConnected())
 	{
 		// NOTE: While the CLI is not connected, we want to display every pop-up so the user can understand why things are slower.
