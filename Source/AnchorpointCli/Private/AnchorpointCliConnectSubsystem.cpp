@@ -86,6 +86,11 @@ TOptional<TArray<FAnchorpointConnectMessage>> FAnchorpointConnectMessage::ParseS
 	return Messages;
 }
 
+bool UAnchorpointCliConnectSubsystem::ShouldCreateSubsystem(UObject* Outer) const
+{
+	return !FAnchorpointCliModule::Get().IsCliV2();
+}
+
 void UAnchorpointCliConnectSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
