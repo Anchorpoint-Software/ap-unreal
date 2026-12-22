@@ -259,6 +259,14 @@ bool FAnchorpointConnectWorker::UpdateStates() const
 	return true;
 }
 
+FAnchorpointCheckOutWorker::~FAnchorpointCheckOutWorker()
+{
+	if (FSlowTask* Task = GetDialog())
+	{
+		Task->CompletedWork = 0;
+	}
+}
+
 FName FAnchorpointCheckOutWorker::GetName() const
 {
 	return "CheckOut";
@@ -331,8 +339,7 @@ void FAnchorpointCheckOutWorker::TickWhileInProgress()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(FAnchorpointCheckOutWorker::TickWhileInProgress);
 
-	const TArray<FSlowTask*>& ScopeStack = GWarn->GetScopeStack();
-	for (FSlowTask* Task : ScopeStack)
+	if (FSlowTask* Task = GetDialog())
 	{
 		const int TotalFilesToLock = Task->TotalAmountOfWork;
 		const FString LockProgressMessage = FString::Printf(TEXT("Locking files... (%d/%d)"), NumFilesLockedSinceStart, TotalFilesToLock);
@@ -349,6 +356,19 @@ void FAnchorpointCheckOutWorker::OnCliConnectMessage(const FAnchorpointConnectMe
 	{
 		NumFilesLockedSinceStart += Message.Files.Num();
 	}
+}
+
+FSlowTask* FAnchorpointCheckOutWorker::GetDialog() const
+{
+	for (FSlowTask* Task : GWarn->GetScopeStack())
+	{
+		if (Task->DefaultMessage.ToString() == TEXT("Checking out packages..."))
+		{
+			return Task;
+		}
+	}
+
+	return nullptr;
 }
 
 FName FAnchorpointRevertWorker::GetName() const
