@@ -74,6 +74,10 @@ public:
 	 * Called externally when something relevant happened to refresh the connection immediately
 	 */
 	void RefreshConnection();
+	/**
+	 * Splits the output of the CLI process into complete JSON objects, the incomplete remainder is returned via OutRemainder
+	 */
+	static TArray<FString> SplitJsonObjects(const FString& InOutput, FString& OutRemainder);
 
 protected:
 	//~ Begin UEditorSubsystem Interface
