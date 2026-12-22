@@ -11,11 +11,12 @@ bool AnchorpointCliOperationsTests::RunTest(const FString& InParameters)
 	auto CompareCommands = [this](const FString& InCommand)
 	{
 		FCliParameters Parameters = {FString::Printf(TEXT("--print-config %s"), *InCommand)};
-		Parameters.bRequestJsonOutput = true;
+		Parameters.bRequestJsonOutput = false;
+		Parameters.bUseStdErrOutput = false;
 		Parameters.bUseIniFile = false;
 
-		const FString& ExpectedIniFile = AnchorpointCliCommands::RunApCommand(Parameters).StdOutOutput;
-		const FString& ActualIniFile = AnchorpointCliCommands::ConvertCommandToIni(InCommand, true);
+		const FString& ExpectedIniFile = AnchorpointCliCommands::RunApCommand(Parameters).OutputString;
+		const FString& ActualIniFile = AnchorpointCliCommands::ConvertCommandToIni(InCommand, true, false);
 
 		const FString TestName = FString::Printf(TEXT("Comparing command %s"), *InCommand);
 		TestEqual(TestName, ActualIniFile, ExpectedIniFile);
