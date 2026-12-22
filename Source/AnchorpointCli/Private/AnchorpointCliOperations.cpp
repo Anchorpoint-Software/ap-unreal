@@ -646,13 +646,13 @@ bool IsSubmitFinished(const TSharedRef<FAnchorpointCliProcess>& InProcess, const
 	return false;
 }
 
-TValueOrError<FString, FString> AnchorpointCliOperations::SubmitFiles(TArray<FString> InFiles, const FString& InMessage)
+TValueOrError<FString, FString> AnchorpointCliOperations::SubmitFiles(TArray<FString> InFiles, const FString& InMessage, bool bInKeepCheckedOut)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AnchorpointCliOperations::SubmitFiles);
 
 	if (FAnchorpointCliModule::Get().IsCliV2())
 	{
-		return AnchorpointCliOperationsV2::SubmitFiles(InFiles, InMessage);
+		return AnchorpointCliOperationsV2::SubmitFiles(InFiles, InMessage, bInKeepCheckedOut);
 	}
 
 	TArray<FString> SubmitParams;

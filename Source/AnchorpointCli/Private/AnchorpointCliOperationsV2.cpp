@@ -361,13 +361,14 @@ TValueOrError<FString, FString> AnchorpointCliOperationsV2::Revert(const TArray<
 	return MakeValue(TEXT("Success"));
 }
 
-TValueOrError<FString, FString> AnchorpointCliOperationsV2::SubmitFiles(const TArray<FString>& InFiles, const FString& InMessage)
+TValueOrError<FString, FString> AnchorpointCliOperationsV2::SubmitFiles(const TArray<FString>& InFiles, const FString& InMessage, bool bInKeepCheckedOut)
 {
 	const FString EscapedMessage = InMessage.ReplaceQuotesWithEscapedQuotes();
 
 	TArray<FString> SubmitParameters;
 	SubmitParameters.Add(TEXT("sync"));
 	SubmitParameters.Add(FString::Printf(TEXT("--message=\"%s\""), *EscapedMessage));
+	SubmitParameters.Add(bInKeepCheckedOut ? TEXT("--keep-locks") : TEXT("--no-keep-locks"));
 
 	const FString SubmitCommand = FString::Join(SubmitParameters, TEXT(" "));
 

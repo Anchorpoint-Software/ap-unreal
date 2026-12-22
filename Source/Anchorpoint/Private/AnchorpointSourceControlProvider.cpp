@@ -373,6 +373,12 @@ bool FAnchorpointSourceControlProvider::UsesUncontrolledChangelists() const
 
 bool FAnchorpointSourceControlProvider::UsesCheckout() const
 {
+	// Note: The CLI V2 supports keeping the locks after a submit, so the "Keep Files Checked Out" button stays visible
+	if (FAnchorpointCliModule::Get().IsCliV2())
+	{
+		return true;
+	}
+
 	// Another hack because the SSourceControlSubmitWidget has no API to disable the "Keep files checked out"
 	// Even the GitSourceControlModule lists at the top:
 	// '''
