@@ -9,8 +9,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(AnchorpointCliConnectSubsystemTests, "Anchorpoi
 bool AnchorpointCliConnectSubsystemTests::RunTest(const FString& InParameters)
 {
 	const FString SingleRawMessage = TEXT(R"({"id":"2a267501-00e2-4d3d-bf20-484669794ddc","type":"project dirty"})");
-	TOptional<TArray<FAnchorpointConnectMessage>> SingleParsedMessage = FAnchorpointConnectMessage::ParseStringToMessages(SingleRawMessage);
 
+	TOptional<TArray<FAnchorpointConnectMessage>> SingleParsedMessage = FAnchorpointConnectMessage::ParseStringToMessages(SingleRawMessage);
 	TestTrue(TEXT("Passing message is parsed correctly"), SingleParsedMessage.IsSet());
 	TestEqual(TEXT("Parsed message count"), SingleParsedMessage.GetValue().Num(), 1);
 	TestEqual(TEXT("Parsed message ID"), SingleParsedMessage.GetValue()[0].Id, TEXT("2a267501-00e2-4d3d-bf20-484669794ddc"));
@@ -28,6 +28,7 @@ bool AnchorpointCliConnectSubsystemTests::RunTest(const FString& InParameters)
 	TestEqual(TEXT("Parsed message type"), DoubleParsedMessage.GetValue()[1].Type, TEXT("files locked"));
 
 	const FString HalfRawMessage = TEXT(R"({"files":["Content/EF_Lewis/Materials/banner_Mat.uasset","Content/__Externa)");
+
 	TOptional<TArray<FAnchorpointConnectMessage>> HalfParsedMessage = FAnchorpointConnectMessage::ParseStringToMessages(HalfRawMessage);
 	TestFalse(TEXT("Passing message is NOT parsed"), HalfParsedMessage.IsSet());
 
@@ -40,6 +41,34 @@ bool AnchorpointCliConnectSubsystemTests::RunTest(const FString& InParameters)
 	TOptional<TArray<FAnchorpointConnectMessage>> ComplexParsedMessages = FAnchorpointConnectMessage::ParseStringToMessages(ComplexRawMessage);
 	TestTrue(TEXT("Complex message parsing should succeed"), ComplexParsedMessages.IsSet());
 	TestTrue(TEXT("Complex message should contain 4 messages"), ComplexParsedMessages->Num() == 4);
+
+	const FString NestedRawMessage = TEXT(R"({"files":["Content/EF_Lewis/Materials/banner_Mat.uasset"],"id":"7c1d5e2a-8f43-4b6e-9a10-3e5f2b7d4c91","type":"files locked","lock":{"holder":{"name":"Anchorpoint"}}}
+											{"id":"9e2f6a3b-1c54-4d7f-8b21-4f6a3c8e5d02","type":"project dirty"})");
+
+	TOptional<TArray<FAnchorpointConnectMessage>> NestedParsedMessage = FAnchorpointConnectMessage::ParseStringToMessages(NestedRawMessage);
+	TestTrue(TEXT("Passing message is parsed correctly"), NestedParsedMessage.IsSet());
+	TestEqual(TEXT("Parsed message count"), NestedParsedMessage.GetValue().Num(), 2);
+	TestEqual(TEXT("Parsed message ID"), NestedParsedMessage.GetValue()[0].Id, TEXT("7c1d5e2a-8f43-4b6e-9a10-3e5f2b7d4c91"));
+	TestEqual(TEXT("Parsed message type"), NestedParsedMessage.GetValue()[0].Type, TEXT("files locked"));
+	TestEqual(TEXT("Parsed message ID"), NestedParsedMessage.GetValue()[1].Id, TEXT("9e2f6a3b-1c54-4d7f-8b21-4f6a3c8e5d02"));
+	TestEqual(TEXT("Parsed message type"), NestedParsedMessage.GetValue()[1].Type, TEXT("project dirty"));
+
+	const FString BracesInStringRawMessage = TEXT(R"({"files":["Content/Maps/Level_{Day}.umap"],"id":"1a3b5c7d-9e2f-4a6b-8c1d-3e5f7a9b2c4d","type":"files \"locked\""})");
+
+	TOptional<TArray<FAnchorpointConnectMessage>> BracesInStringParsedMessage = FAnchorpointConnectMessage::ParseStringToMessages(BracesInStringRawMessage);
+	TestTrue(TEXT("Passing message is parsed correctly"), BracesInStringParsedMessage.IsSet());
+	TestEqual(TEXT("Parsed message count"), BracesInStringParsedMessage.GetValue().Num(), 1);
+	TestEqual(TEXT("Parsed message ID"), BracesInStringParsedMessage.GetValue()[0].Id, TEXT("1a3b5c7d-9e2f-4a6b-8c1d-3e5f7a9b2c4d"));
+	TestEqual(TEXT("Parsed message type"), BracesInStringParsedMessage.GetValue()[0].Type, TEXT("files \"locked\""));
+
+	const FString StrayTextRawMessage = TEXT(R"(Anchorpoint CLI started
+											{"id":"4d6f8a1c-3e5b-4c7d-9f2a-6b8d1e3f5a7c","type":"project dirty"})");
+
+	TOptional<TArray<FAnchorpointConnectMessage>> StrayTextParsedMessage = FAnchorpointConnectMessage::ParseStringToMessages(StrayTextRawMessage);
+	TestTrue(TEXT("Passing message is parsed correctly"), StrayTextParsedMessage.IsSet());
+	TestEqual(TEXT("Parsed message count"), StrayTextParsedMessage.GetValue().Num(), 1);
+	TestEqual(TEXT("Parsed message ID"), StrayTextParsedMessage.GetValue()[0].Id, TEXT("4d6f8a1c-3e5b-4c7d-9f2a-6b8d1e3f5a7c"));
+	TestEqual(TEXT("Parsed message type"), StrayTextParsedMessage.GetValue()[0].Type, TEXT("project dirty"));
 
 	return true;
 }
