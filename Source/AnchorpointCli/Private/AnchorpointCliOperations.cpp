@@ -542,13 +542,13 @@ TValueOrError<FString, FString> AnchorpointCliOperations::LockFiles(const TArray
 	return MakeValue(TEXT("Success"));
 }
 
-TValueOrError<FString, FString> AnchorpointCliOperations::UnlockFiles(const TArray<FString>& InFiles)
+TValueOrError<FString, FString> AnchorpointCliOperations::UnlockFiles(const TArray<FString>& InFiles, bool bInReleaseWithChanges)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AnchorpointCliOperations::UnlockFiles);
 
 	if (FAnchorpointCliModule::Get().IsCliV2())
 	{
-		return AnchorpointCliOperationsV2::UnlockFiles(InFiles);
+		return AnchorpointCliOperationsV2::UnlockFiles(InFiles, bInReleaseWithChanges);
 	}
 
 	TArray<FString> UnlockParams;

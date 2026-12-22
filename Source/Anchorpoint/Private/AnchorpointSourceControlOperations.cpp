@@ -387,16 +387,16 @@ bool FAnchorpointRevertWorker::Execute(FAnchorpointSourceControlCommand& InComma
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(FAnchorpointRevertWorker::Execute);
 
-	// TODO: What is soft revert and how should we use it?
-	// TSharedRef<FRevert> RevertOperation = StaticCastSharedRef<FRevert>(InCommand.Operation);
-	// RevertOperation->IsSoftRevert()
-
 	TArray<FString> FilesToSkip;
 	TArray<FString> FilesToDelete;
-	TArray<FString> FilesToRevert;
+	TArray<FString> FilesToSoftRevert;
+	TArray<FString> FilesToHardRevert;
 	TArray<FString> FilesToUnlock;
 
 	FAnchorpointSourceControlProvider& Provider = FAnchorpointModule::Get().GetProvider();
+
+	TSharedRef<FRevert> RevertOperation = StaticCastSharedRef<FRevert>(InCommand.Operation);
+	const bool bIsSoftRevert = RevertOperation->IsSoftRevert();
 
 	for (const FString& File : InCommand.Files)
 	{
@@ -413,11 +413,25 @@ bool FAnchorpointRevertWorker::Execute(FAnchorpointSourceControlCommand& InComma
 		}
 		else if (State == EAnchorpointState::Added || State == EAnchorpointState::AddedInMemory)
 		{
-			FilesToDelete.Add(File);
+			if (bIsSoftRevert)
+			{
+				FilesToSkip.Add(File);
+			}
+			else
+			{
+				FilesToDelete.Add(File);
+			}
 		}
 		else
 		{
-			FilesToRevert.Add(File);
+			if (bIsSoftRevert)
+			{
+				FilesToSoftRevert.Add(File);
+			}
+			else
+			{
+				FilesToHardRevert.Add(File);
+			}
 		}
 	}
 
@@ -433,13 +447,19 @@ bool FAnchorpointRevertWorker::Execute(FAnchorpointSourceControlCommand& InComma
 		InCommand.ErrorMessages.Add(UnlockResult.GetError());
 	}
 
-	TValueOrError<FString, FString> RevertResult = AnchorpointCliOperations::Revert(FilesToRevert);
-	if (RevertResult.HasError())
+	TValueOrError<FString, FString> SoftRevertResult = AnchorpointCliOperations::UnlockFiles(FilesToSoftRevert, true);
+	if (SoftRevertResult.HasError())
 	{
-		InCommand.ErrorMessages.Add(RevertResult.GetError());
+		InCommand.ErrorMessages.Add(SoftRevertResult.GetError());
 	}
 
-	InCommand.bCommandSuccessful = DeleteResult.HasValue() && UnlockResult.HasValue() && RevertResult.HasValue();
+	TValueOrError<FString, FString> HardRevertResult = AnchorpointCliOperations::Revert(FilesToHardRevert);
+	if (HardRevertResult.HasError())
+	{
+		InCommand.ErrorMessages.Add(HardRevertResult.GetError());
+	}
+
+	InCommand.bCommandSuccessful = DeleteResult.HasValue() && UnlockResult.HasValue() && SoftRevertResult.HasValue() && HardRevertResult.HasValue();
 	return InCommand.bCommandSuccessful;
 }
 
