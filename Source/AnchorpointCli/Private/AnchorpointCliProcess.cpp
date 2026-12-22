@@ -148,13 +148,19 @@ bool FAnchorpointCliProcess::IsRunning() const
 	return !bIsRunFinished;
 }
 
-FCliResult FAnchorpointCliProcess::GetResult()
+FCliResult FAnchorpointCliProcess::GetResult(bool bInUseStdErrOutput)
 {
 	FCliResult Result;
 	Result.ReturnCode = ReturnCode;
 
-	GetStdOutData(Result.StdOutOutput, Result.StdOutBinary);
-	GetStdErrData(Result.StdErrOutput, Result.StdErrBinary);
+	if (bInUseStdErrOutput)
+	{
+		GetStdErrData(Result.OutputString, Result.OutputBinary);
+	}
+	else
+	{
+		GetStdOutData(Result.OutputString, Result.OutputBinary);
+	}
 
 	return Result;
 }
